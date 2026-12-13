@@ -4,6 +4,7 @@ import {makeSky} from './sky'
 import {makeArmor} from './armor'
 import {makeMonster} from './monsters'
 import {makeFX} from './fx'
+import {makeDestruction} from './destruction'
 import {audio} from './audio'
 import {V,clamp,shadow} from './engine'
 import {suits} from './suits'
@@ -79,6 +80,7 @@ export function createGame(engine,keys,onEnd){
  const hero=makeArmor(),p=hero.root.position,sh=shadow(scene,2.4),velocity=V()
  const light=new T.PointLight(0x35cfff,0,5)
  scene.add(hero.root,light)
+ const destruction=makeDestruction(scene,fx,p)
  engine.effects(harbour,hero.root)
  const enemies=[],orbs=[],pool=[[],[],[]]
  const orbGeometry=new T.IcosahedronGeometry(.32,1)
@@ -111,12 +113,12 @@ export function createGame(engine,keys,onEnd){
   for(const orb of orbs)scene.remove(orb.mesh)
   orbs.length=0
   for(const b of towers){
-   b.hp=170+b.h*1.4;b.fall=0
+   b.maxHP=b.hp=170+b.h*1.4
    b.group.position.set(b.x,0,b.z);b.group.visible=true
    b.group.rotation.set(0,0,0)
    b.box=new T.Box3(V(b.x-b.w/2,0,b.z-b.d/2),V(b.x+b.w/2,b.h,b.z+b.d/2))
   }
-  fx.clear();hud.reset()
+  destruction.clear();fx.clear();hud.reset()
   health=100;armor=suits.map(s=>s.hp);recharge=[0,0,0];charge=50
   id=selected;suit=suits[id];hero.setSuit(id)
   p.set(-47,14,83);hero.root.rotation.set(0,PI-.245,0);velocity.set(0,0,0)
@@ -157,14 +159,11 @@ export function createGame(engine,keys,onEnd){
   audio.play(wave===3?'roar':'wave')
   hud.notify(loc.name+'　／　'+(wave===3?'裂隙巨獸':'異獸入侵'),2)
  }
- function damageBuilding(b,damage){
+ function damageBuilding(b,damage,source,direct=false){
   if(!b||b.hp<=0)return
-  b.hp-=damage
-  if(b.hp>0)return
-  brokenBuildings++
-  b.fall=.001
-  fx.collapse(V(b.x,0,b.z),b.w,b.d,b.h)
-  shake=max(shake,.27);audio.play('blast')
+  destruction.hit(b,damage,source)
+  if(!b.hp)brokenBuildings++
+  if(direct)hud.structure(b.hp/b.maxHP)
  }
  function damageEnemy(e,damage){
   if(e.hp<=0)return
@@ -178,9 +177,9 @@ export function createGame(engine,keys,onEnd){
   recycle(e)
   enemies.splice(enemies.indexOf(e),1)
  }
- function pulse(loc,radius,power,color){
+ function pulse(loc,radius,power,color,skip=null){
   for(const e of [...enemies])if(center(e).distanceTo(loc)<radius+e.radius)damageEnemy(e,power)
-  for(const b of towers)if(b.hp>0&&b.box.distanceToPoint(loc)<radius)damageBuilding(b,power)
+  for(const b of towers)if(b!==skip&&b.hp>0&&b.box.distanceToPoint(loc)<radius)damageBuilding(b,power,loc,radius<4)
   fx.ring(loc,color,radius)
   fx.burst(loc,color,1.7)
   shake=max(shake,.23)
@@ -313,10 +312,11 @@ export function createGame(engine,keys,onEnd){
   offset.setLength(max(.17,gap-.22))
   camera.position.copy(aim).add(offset)
   camera.position.y=max(camera.position.y,land(camera.position.x,camera.position.z)+.45)
-  camera.position.x+=shake*(Math.random()-.5)
-  camera.position.y+=shake*(Math.random()-.5)
-  camera.rotation.set(pitch,yaw,flight?bank*(boost?.065:.032):0,'YXZ')
-  camera.fov=damp(camera.fov,boost?77:63,5,dt)
+  const kick=destruction.kick
+  camera.position.x+=shake*(Math.random()-.5)+kick*.097*sin(time*71)
+  camera.position.y+=shake*(Math.random()-.5)+kick*.14*cos(time*59)
+  camera.rotation.set(pitch,yaw,(flight?bank*(boost?.065:.032):0)+kick*.015*sin(time*34),'YXZ')
+  camera.fov=damp(camera.fov,(boost?77:63)+kick*6,7,dt)
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   hero.root.visible=gap>1.75
@@ -366,8 +366,11 @@ export function createGame(engine,keys,onEnd){
   if(target){
    if(id===0&&armor[id])armor[id]=min(suit.hp,armor[id]+1.5)
    damageEnemy(target,suit.power)
-  }else if(wall){damageBuilding(wall,suit.power);hit=.09}
-  if(id===2)pulse(end,5.2,38,suit.color)
+  }else if(wall){
+   damageBuilding(wall,suit.power+(id===2?38:0),end,true)
+   hit=.09
+  }
+  if(id===2)pulse(end,5.2,38,suit.color,target?null:wall)
   fx.beam(origin,end,suit.color,[.14,.083,.39][id])
   fx.burst(end,suit.color,id===2?1.5:.52)
   light.position.copy(origin);light.color.set(suit.color);light.intensity=6
@@ -430,7 +433,7 @@ export function createGame(engine,keys,onEnd){
      if(e.victim){
       e.victim.box.clampPoint(center(e),point)
       fx.burst(point,RED,1.8)
-      damageBuilding(e.victim,135)
+      damageBuilding(e.victim,135,point)
      }else if(e.launch)spit(e,goal)
      else {
       fx.ring(pos,RED,reach+1)
@@ -452,7 +455,7 @@ export function createGame(engine,keys,onEnd){
    o.life-=dt
    const contact=new T.Line3(prev,q).closestPointToPoint(goal,true,V()).distanceTo(goal)<1.21
    if(wall||contact||q.y<0||o.life<=0){
-    if(wall)damageBuilding(wall,52)
+    if(wall)damageBuilding(wall,52,q)
     else if(contact)hurtPlayer(o.damage)
     fx.burst(q,RED,1.16)
     scene.remove(o.mesh);orbs.splice(i,1)
@@ -482,12 +485,7 @@ export function createGame(engine,keys,onEnd){
   movement(dt);takeoff=max(0,takeoff-dt)
   zones();monsters(dt);view(dt);attack(dt)
   trigger=max(0,trigger-dt);jab=max(0,jab-dt)
-  for(const b of towers)if(b.fall>0&&b.fall<1.8){
-   b.fall+=dt
-   b.group.position.y=-((b.h+5)*(b.fall/1.8)**1.5)
-   b.group.rotation.z=sin(b.x)*.065*b.fall
-   if(b.fall>=1.8)b.group.visible=false
-  }
+  destruction.update(dt)
   if(!health)return finish('lost')
   if(wave!==-1&&complete(wave)&&!secured.has(wave)){
    secured.add(wave)

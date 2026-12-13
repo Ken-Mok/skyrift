@@ -25,7 +25,7 @@ h1,h2,h3,p{margin:0}
  --menu-y:max(5.1%,calc(var(--safe-t) + 8px));
  --left:max(8vw,calc(var(--safe-l) + 14px));
 }
-html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-touch-callout:none}
 body{height:100dvh}
 body{--tools-right:24px;--tools-top:22px;--tool-size:39px;--tool-gap:12px}
 header,footer{position:absolute;left:var(--menu-x);right:max(var(--pad),calc(var(--safe-r) + 10px));display:flex;align-items:center;justify-content:space-between}
@@ -133,6 +133,11 @@ p{color:#c1d7e6;line-height:1.7;font-size:.96em}
 #aim{display:grid;place-items:center;border-top-color:transparent;border-bottom-color:transparent}
 #aim b{width:4px;height:4px;background:white;border-radius:50%}
 #aim.on{border-color:#ff7443}
+#structure{position:absolute;top:calc(50% + 29px);left:50%;transform:translateX(-50%);text-align:center;font-size:12px;letter-spacing:.06em;color:#fff1d3;opacity:0;text-shadow:0 1px 3px #000,0 0 6px #071320}
+#structure div{margin-top:4px;background:#051021c9;width:90px;height:4px;box-shadow:0 0 1px #000}
+#structure b{display:block;height:100%;background:#ffae48;transform-origin:left;transition:transform .12s}
+#structure.down{letter-spacing:.19em;color:#ffd28b;font-size:15px}
+#structure.down div{display:none}
 #hit{border:none;background:linear-gradient(45deg,transparent 47%,#fff 48% 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#fff 48% 52%,transparent 53%);mask-image:radial-gradient(circle,transparent 6px,black 7px);width:22px;height:22px}
 #targets>div{position:absolute;top:0;left:0;filter:drop-shadow(0 2px 2px #18060480)}
 #targets>div>div{position:absolute;left:-24px;width:48px;height:4px;background:#1a1013}
@@ -287,7 +292,6 @@ body.mobile{
 .mobile #dialog{padding:10px;max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 12px);overscroll-behavior:contain}
 .mobile .shade{padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
 .mobile #dialog,.mobile #dialog *{touch-action:pan-y}
-.mobile #dialog :is(button,button *){touch-action:manipulation}
 .touch-guide{column-gap:2em;max-width:100%;margin-bottom:1em}
 .touch-guide kbd{white-space:nowrap;border-color:#57c3fa73}
 .touch-guide span{text-align:right}

@@ -2,7 +2,7 @@
 
 用動力裝甲守衛香港，飛過維港，清除尖沙咀鐘樓、灣仔會展中心、長洲同大嶼山四個戰區嘅異獸。可自行決定次序。單局有 17 隻敵人，離開戰區再返嚟，已打低嘅敵人唔會重生。
 
-**[下載單檔離線版](https://github.com/Ken-Mok/skyrift/raw/refs/heads/main/SKYRIFT.html)** · [查看遊戲實景](docs/gameplay.jpg)
+**[下載單檔離線版](https://github.com/Ken-Mok/skyrift/raw/refs/heads/main/SKYRIFT.html)** · [查看遊戲實景](docs/gameplay.jpg) · [六秒有聲拆樓示範](https://github.com/Ken-Mok/skyrift/raw/refs/heads/main/docs/destruction.mp4)
 
 ![尖沙咀鐘樓、灣仔會展、長洲、大嶼山、近戰同大廈倒塌嘅遊戲實景](docs/gameplay.jpg)
 
@@ -11,6 +11,16 @@
 **iPhone 同 iPad**　請用 Safari 開啟已部署嘅遊戲網址。GitHub 顯示嘅原始碼同「檔案」App 嘅 HTML 預覽都無法執行遊戲。打橫玩會有較闊視野。
 
 **電腦**　可以用支援 WebGL 2 嘅瀏覽器開啟遊戲網址，或下載後直接開啟 `SKYRIFT.html`。
+
+### 破壞建築
+
+想試拆樓，可以揀「熔岩」戰甲，關閉自動鎖定，瞄準前面大廈嘅外牆再按住連射。命中後準星下方會顯示結構強度，牆身會留下裂痕。結構強度跌到零，外牆、樓板同屋頂會分段崩塌，碎石落地後會留下瓦礫。瓦礫唔會阻住角色移動，重新開始會還原建築。
+
+### 聲音同觸控
+
+第一次按「開始戰鬥」或者右上角喇叭會啟動音效同音樂。喇叭有斜線代表音訊未啟動或已靜音，再按一次就可以開聲。如果轉去其他 App 後未恢復聲音，返到遊戲後再輕觸一下畫面。
+
+遊戲會攔截連點放大同雙指縮放，保留雙指控制同指南捲動。如果瀏覽器還原咗之前嘅放大比例，遊戲會按可見範圍調整大小。外層網頁同系統放大功能由裝置控制。
 
 ### 畫質
 
@@ -59,6 +69,8 @@
 - 開發伺服器運行時，`npm test` 測試操作流程。`node test.mjs simulate` 模擬戰鬥至勝利同戰敗。`node test.mjs scenes` 擷取四個戰區、近戰同拆樓畫面。測試使用 Playwright Core，預設使用 /usr/bin/chromium，可設 CHROMIUM_PATH 指定瀏覽器。Linux 截圖輸出至 /tmp。
 - `node test.mjs quality` 測試裝甲庫、三種畫質設定同 WebGL 切換。
 - `npm run test:mobile` 檢查多點觸控、橫直屏、鍵盤滑鼠同觸控之間嘅切換。使用 Chromium 模擬流動裝置，需要先啟動開發伺服器。
+- `node input-test.mjs` 量度喇叭輸出前嘅音訊訊號，測試靜音、恢復播放同連點防縮放。
+- `node test.mjs destruction-test` 測試外牆受損、分段崩塌、碎片清理同重開還原。
 - `OFFLINE=1 npm test` 直接將單檔版載入 Chromium 測試。
 
 ## 範圍

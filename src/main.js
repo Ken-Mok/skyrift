@@ -2,6 +2,8 @@ import './style.css'
 import {createControls} from './controls'
 import {icon} from './icons'
 import {audio} from './audio'
+import {protectViewport} from './viewport'
+protectViewport()
 const $=id=>document.getElementById(id)
 for(let i=0;i<54;i++){
   let ember=document.createElement('b')
@@ -13,7 +15,7 @@ import {createGame} from './game'
 import {suits} from './suits'
 import {locations} from './locations'
 const canvas=$('world'),keys={}
-let engine,game,garage,mode='menu',panel='',selected=0,preview=0,muted=false,playing=false
+let engine,game,garage,mode='menu',panel='',selected=0,preview=0,playing=false
 const controls=createControls({
  canvas,keys,playing:()=>playing,inGarage:()=>mode==='garage',
  press:k=>game.press(k),look:(x,y)=>game.look(x,y),rotate:x=>garage.rotate(x),pause
@@ -157,10 +159,16 @@ $('pause').onclick=pause
 $('back').onclick=back
 $('mapBtn').onclick=map
 document.querySelector('.guide').onclick=guide
-$('audio').onclick=()=>{
- muted=!muted;audio.mute(muted)
- $('audio').innerHTML=icon(muted?'mute':'audio')
- $('audio').ariaLabel=muted?'開啟音效':'靜音'
+const speaker=$('audio')
+audio.onChange(enabled=>{
+ speaker.innerHTML=icon(enabled?'audio':'mute')
+ speaker.title=enabled?'靜音':'開啟音效'
+ speaker.setAttribute('aria-label',speaker.title)
+})
+speaker.onclick=()=>{
+ const enable=!audio.enabled()
+ audio.mute(!enable)
+ if(enable)audio.play('click')
 }
 if(!document.fullscreenEnabled)$('expand').hidden=true
 $('expand').onclick=async()=>{
@@ -169,15 +177,21 @@ $('expand').onclick=async()=>{
  catch{$('expand').hidden=true}
 }
 document.onfullscreenchange=()=>$('expand').innerHTML=icon(document.fullscreenElement?'shrink':'expand')
-document.addEventListener('touchend',audio.start,{passive:true})
-document.addEventListener('pointerdown',e=>{
+// A touch pointerdown isn't a user activation in every browser. Retry on
+// release and keyboard activation, but let the speaker choose its own state.
+function wakeSound(e){
+ if(e.target.closest?.('#audio'))return
  audio.start()
- if(e.target.closest('button'))audio.play('click')
-})
+ if(e.type==='pointerdown'&&e.target.closest('button'))audio.play('click')
+}
+document.addEventListener('pointerdown',wakeSound,true)
+document.addEventListener('touchend',wakeSound,{capture:true,passive:true})
+document.addEventListener('click',wakeSound,true)
 document.addEventListener('pointerover',e=>{if(e.target.closest('button')&&e.pointerType==='mouse')audio.play('hover')})
 document.addEventListener('keydown',e=>{
  const k=e.code
  if(e.repeat||e.metaKey||e.altKey)return
+ wakeSound(e)
  if(k==='Escape'||k==='KeyP'){
   if(playing)pause()
   else if(panel||mode==='garage')back()

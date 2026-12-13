@@ -19,7 +19,14 @@ export function createHUD(){
  }
  $('skills').innerHTML=[['KeyR','suit','換裝','R'],['KeyX','break','爆甲','X'],['KeyE','nova','超載','E'],['KeyQ','target','鎖定','Q']].map(([key,img,name,label])=>'<button data-key="'+key+'"><kbd>'+label+'</kbd>'+icon(img)+'<small>'+name+'</small></button>').join('')
  const [swap,burst,nova,lock]=$('skills').children
- let life
+ let life,wallLife
+ function structure(ratio){
+  wallLife=ratio?1.25:1.55
+  const bar=$('structure')
+  bar.classList.toggle('down',ratio===0)
+  bar.querySelector('b').style.transform='scaleX('+ratio+')'
+  bar.querySelector('span').textContent=ratio?'結構強度  '+Math.ceil(ratio*100)+'%':'建築倒塌'
+ }
  function notify(s,duration=2){
   text('notice',s);life=duration
  }
@@ -29,6 +36,8 @@ export function createHUD(){
   root.querySelector('span').textContent=Math.ceil(n)
  }
  function draw({dt,time,camera,id,suit,charge,health,armor,recharge,hurt,hit,flight,locked,wave,total,enemies,target,altitude,nextWave,p,auto,destination,remaining,complete}){
+  wallLife-=dt
+  $('structure').style.opacity=clamp(wallLife*4,0,1)
   life-=dt
   $('notice').style.opacity=clamp(life*4,0,1)
   text('lesson',lessons[Math.floor(time/6)]||'')
@@ -89,5 +98,5 @@ export function createHUD(){
    el.lastChild.firstChild.style.transform='scaleX('+Math.max(0,e.hp/e.maxHP)+')'
   })
  }
- return {draw,notify,reset(){life=0}}
+ return {draw,notify,structure,reset(){wallLife=life=0}}
 }

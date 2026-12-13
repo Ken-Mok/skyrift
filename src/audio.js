@@ -3,9 +3,13 @@
 export const audio = (() => {
   let ctx, master, score, sfx, jet, wind, turbine, noise, pad
   let muted = false, scene = 'menu', flying = false, boosting = false
-  let beat = 0, next = 0
+  let beat = 0, next = 0, timer, media
+  let active = false, away = false, session = false, retrying = false
+  const listeners = new Set()
+  const ios = /iPhone|iPod|iPad/.test(navigator.userAgent) ||
+    (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
   const last = Object.create(null)
-  const cooldown = { hover: .08, rapid: .065, shoot: .095, hurt: .2, hit: .115, blast: .18, roar: 1.3, kill: .13, alert: .6 }
+  const cooldown = { hover: .08, rapid: .065, shoot: .095, hurt: .2, hit: .115, blast: .18, crack: .10, collapse: .46, slam: .26, roar: 1.3, kill: .13, alert: .6 }
   const hz = midi => 440 * 2 ** ((midi - 69) / 12)
 
   function gain(destination, level = 1) {
@@ -20,36 +24,105 @@ export const audio = (() => {
     delay.delayTime.value = time
     const damp = ctx.createBiquadFilter()
     damp.frequency.value = 2200
-    const stereo = ctx.createStereoPanner()
-    stereo.pan.value = pan
+    const stereo = ctx.createStereoPanner?.() || ctx.createGain()
+    if (stereo.pan) stereo.pan.value = pan
     bus.connect(delay).connect(damp).connect(stereo)
     stereo.connect(gain(destination, level))
     damp.connect(gain(delay, .27))
   }
 
-  function output() {
-    if (!ctx) return
-    master.gain.setTargetAtTime(muted || document.hidden ? 0 : .66, ctx.currentTime, .025)
+  function available() {
+    return !muted && !away && !document.hidden
   }
 
-  function start() {
-    if (ctx) {
-      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
+  function enabled() {
+    return available() && ctx?.state === 'running'
+  }
+
+  function onChange(handler) {
+    listeners.add(handler)
+    handler(enabled())
+    return () => listeners.delete(handler)
+  }
+
+  function playbackSession(enable) {
+    if (session === enable) return
+    try {
+      const route = navigator.audioSession
+      if (!route) return
+      route.type = enable ? 'playback' : 'auto'
+      session = enable && route.type === 'playback'
+    } catch { session = false }
+  }
+
+  // Older iOS has no AudioSession API. An in-memory, silent media track
+  // selects the media route while playing, even with the ringer muted.
+  // Use one element and release the route on pause, mute or page exit.
+  function legacyRoute(enable) {
+    if (!ios || session || !enable || scene !== 'game') {
+      media?.pause()
       return
     }
-    const Context = window.AudioContext || window.webkitAudioContext
-    if (!Context) return
-    try { ctx = new Context() } catch { return }
+    if (!media) {
+      const wav = new Uint8Array(44 + 8000)
+      const header = new DataView(wav.buffer)
+      const tag = (i, s) => wav.set([...s].map(c => c.charCodeAt(0)), i)
+      tag(0, 'RIFF')
+      header.setUint32(4, wav.length - 8, true)
+      tag(8, 'WAVEfmt ')
+      header.setUint32(16, 16, true)
+      header.setUint16(20, 1, true)
+      header.setUint16(22, 1, true)
+      header.setUint32(24, 8000, true)
+      header.setUint32(28, 8000, true)
+      header.setUint16(32, 1, true)
+      header.setUint16(34, 8, true)
+      tag(36, 'data')
+      header.setUint32(40, 8000, true)
+      wav.fill(128, 44)
+      media = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...wav)))
+      media.loop = true
+      media.setAttribute('playsinline', '')
+    }
+    if (media.paused) media.play()?.catch(() => {})
+  }
+
+  function output() {
+    const running = enabled()
+    if (running === active) return
+    active = running
+    if (running) {
+      retrying = false
+      master.gain.setTargetAtTime(.96, ctx.currentTime, .012)
+      next = ctx.currentTime + .025
+      schedule()
+      timer = setInterval(schedule, 75)
+    } else {
+      clearInterval(timer)
+      if (ctx.state !== 'closed') master.gain.setTargetAtTime(0, ctx.currentTime, .01)
+    }
+    legacyRoute(running)
+    for (const handler of listeners) handler(running)
+  }
+
+  function build() {
     master = gain(ctx.destination, 0)
     const glue = ctx.createDynamicsCompressor()
-    glue.threshold.value = -13
+    glue.threshold.value = -15
     glue.ratio.value = 5
     glue.knee.value = 8
     glue.attack.value = .003
     glue.release.value = .2
     glue.connect(master)
-    score = gain(glue, .66)
-    sfx = gain(glue)
+    // Push melodic and impact harmonics into the range of small speakers.
+    const presence = ctx.createBiquadFilter()
+    presence.type = 'peaking'
+    presence.frequency.value = 830
+    presence.Q.value = .45
+    presence.gain.value = 3
+    presence.connect(glue)
+    score = gain(presence, scoreLevel())
+    sfx = gain(presence, 1.08)
     echo(score, glue, .201, .26, -.82)
     echo(score, glue, .402, .21, .82)
     echo(sfx, glue, .093, .15, -.58)
@@ -76,17 +149,85 @@ export const audio = (() => {
     turbine.start()
     mixEngines()
 
-    next = ctx.currentTime + .05
-    document.addEventListener('visibilitychange', output)
+    beat = 0
+    for (const key in last) delete last[key]
+  }
+
+  function stateChanged() {
     output()
-    setInterval(schedule, 75)
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
+    // iOS can interrupt the context for a call or an output device change
+    // without hiding the page. Try once, then wait for a fresh user gesture.
+    if (available() && !active && !retrying && ctx.state !== 'closed') {
+      retrying = true
+      start()
+    }
+  }
+
+  function start() {
+    if (!available()) return
+    const Context = window.AudioContext || window.webkitAudioContext
+    if (!Context) return
+    playbackSession(true)
+    const needsContext = !ctx || ctx.state === 'closed'
+    if (needsContext) {
+      if (ctx) {
+        ctx.onstatechange = null
+        output()
+      }
+      try {
+        ctx = new Context()
+        build()
+      } catch {
+        ctx?.close().catch(() => {})
+        ctx = null
+        playbackSession(false)
+        return
+      }
+      ctx.onstatechange = stateChanged
+    }
+    if (needsContext || !enabled() || !active) {
+      // Both calls must be synchronous in the original user gesture. A
+      // suspended resume() may stay pending until a later touchend.
+      const prime = ctx.createBufferSource()
+      prime.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+      prime.connect(ctx.destination)
+      prime.start()
+      ctx.resume().then(output, output)
+    }
+    output()
+    if (active && media?.paused) legacyRoute(true)
+  }
+
+  function refresh() {
+    if (!ctx) return
+    if (available()) {
+      start()
+    } else {
+      output()
+      if (ctx.state !== 'closed') ctx.suspend().catch(() => {})
+      playbackSession(false)
+    }
+  }
+
+  function mute(value) {
+    muted = !!value
+    if (muted) refresh()
+    else start()
+  }
+
+  document.addEventListener('visibilitychange', refresh)
+  window.addEventListener('pagehide', () => { away = true; refresh() })
+  window.addEventListener('pageshow', () => { away = false; refresh() })
+  window.addEventListener('focus', () => { if (ctx && !enabled()) refresh() })
+
+  function scoreLevel() {
+    return scene === 'game' ? .98 : scene === 'menu' ? 1.14 : .32
   }
 
   function mixEngines() {
     if (!ctx) return
     const t = ctx.currentTime
-    const level = scene !== 'game' ? 0 : boosting ? .29 : flying ? .19 : 0
+    const level = scene !== 'game' ? 0 : boosting ? .34 : flying ? .235 : 0
     jet.gain.setTargetAtTime(level, t, .12)
     wind.frequency.setTargetAtTime(boosting ? 1450 : 470, t, .23)
     turbine.frequency.setTargetAtTime(boosting ? 235 : 78, t, .34)
@@ -106,7 +247,8 @@ export const audio = (() => {
     if (!ctx) return
     beat = 0
     next = ctx.currentTime + .1
-    score.gain.setTargetAtTime(scene === 'game' ? .76 : scene === 'menu' ? .66 : .23, ctx.currentTime, .35)
+    score.gain.setTargetAtTime(scoreLevel(), ctx.currentTime, .24)
+    legacyRoute(enabled())
   }
 
   function envelope(bus, t, length, volume, attack) {
@@ -147,7 +289,7 @@ export const audio = (() => {
     [38, 53, 57, 65], [34, 50, 57, 60], [31, 50, 58, 65], [33, 52, 55, 61],
   ]
   function schedule() {
-    if (ctx.state !== 'running' || muted || document.hidden || scene === 'pause') return
+    if (!enabled() || scene === 'pause') return
     if (next < ctx.currentTime) next = ctx.currentTime + .015
     const action = scene === 'game'
     const step = action ? 60 / 112 / 2 : 60 / 78 / 2
@@ -165,6 +307,7 @@ export const audio = (() => {
         }
         const bass = hz(chord[0])
         tone(score, t, pad, bass, bass, step * 13, .115, .16)
+        tone(score, t, 'triangle', bass * 4, bass * 4, step * 8, .047, .12)
         if (bar % 4 === 0) air(score, t, 6800, 210, 2.6, .069, .03, 'bandpass')
       }
 
@@ -195,7 +338,9 @@ export const audio = (() => {
   }
 
   function play(name) {
-    if (!ctx || muted || document.hidden) return
+    // A first tap can arrive just before resume resolves. Queue its short
+    // confirmation tone, but never accumulate combat sounds while suspended.
+    if (!ctx || !available() || ctx.state === 'closed' || (!enabled() && name !== 'click')) return
     const t = ctx.currentTime
     if (t - last[name] < (cooldown[name] || .09)) return
     last[name] = t
@@ -249,6 +394,29 @@ export const audio = (() => {
         sweep('triangle', 235, 89, .29, .186)
         air(sfx, t, 3400, 185, .22, .25)
         break
+      case 'crack':
+        air(sfx, t, 4500, 620, .16, .27)
+        sweep('triangle', 638, 135, .12, .21)
+        sweep('sine', 2050, 1620, .17, .065, .025)
+        break
+      case 'collapse':
+        // Splintering concrete, a downward grind, then falling glass.
+        rumble(2.4, .71)
+        air(sfx, t + .07, 680, 145, 2.45, .71, .29)
+        sweep('triangle', 240, 62, 1.46, .25, .11)
+        for (let i = 0; i < 6; i++) {
+          const offset = .07 + i * .13 + Math.random() * .12
+          const f = 1100 + Math.random() * 2200
+          air(sfx, t + offset, 3500, 470, .57, .135, .021, 'bandpass')
+          sweep('sine', f, f * .79, .39, .061, offset)
+        }
+        break
+      case 'slam':
+        rumble(.93, .66)
+        sweep('triangle', 269, 85, .3, .24)
+        air(sfx, t + .04, 2800, 310, .53, .28)
+        air(sfx, t + .16, 1250, 134, .68, .36)
+        break
       case 'blast':
         rumble(1.65, .71)
         air(sfx, t + .116, 550, 98, 1.72, .68, .095)
@@ -283,5 +451,5 @@ export const audio = (() => {
     }
   }
 
-  return { start, mode, engines, play, mute(value) { muted = value; output() } }
+  return { start, mode, engines, play, mute, enabled, onChange }
 })()
