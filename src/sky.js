@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {mobileGPU} from './device'
 
 // The whole upper hemisphere is drawn once into a panoramic texture.
 // The ember layer is the only moving part of the sky.
 const width=4096, height=1024, horizon=0x365478
+const skyScale=mobileGPU?.5:1
 const moonX=2842,moonY=553,tearX=2048,tearY=783
 const clamp=v=>Math.min(1,Math.max(0,v))
 
@@ -21,12 +23,12 @@ function glow(c,x,y,rx,ry,color) {
 // Interpolate a wraparound field so the cloud deck has no meridian seam.
 function clouds(ctx,random) {
   const layer=document.createElement('canvas')
-  const w=layer.width=1536,h=layer.height=384
+  const w=layer.width=1536*skyScale,h=layer.height=384*skyScale
   const c=layer.getContext('2d')
   const data=c.createImageData(w,h)
   const heights=new Float32Array(w*h)
   const ease=x=>x*x*(3-2*x)
-  for(let octave=0;octave<7;octave++) {
+  for(let octave=0;octave<(mobileGPU?6:7);octave++) {
     const nx=12<<octave,ny=6<<octave
     const values=new Float32Array(nx*(ny+1))
     for(let i=0;i<values.length;i++) values[i]=random()-.5
@@ -58,6 +60,8 @@ function clouds(ctx,random) {
   }
   c.putImageData(data,0,0)
   ctx.drawImage(layer,0,0,width,height)
+  // Drop the temporary cloud surface before the panorama is uploaded.
+  if(mobileGPU)layer.width=layer.height=0
 }
 
 function drawMoon(c,random) {
@@ -117,7 +121,7 @@ function rift(c,random) {
   c.save()
   c.shadowColor='#ff530c'
   for(const [w,col] of [[16,'#ff4318'],[8,'#ff971b'],[3,'#fffecf']]) {
-    c.shadowBlur=2*w
+    c.shadowBlur=2*w*skyScale
     c.strokeStyle=col
     c.lineWidth=w
     c.stroke(edge)
@@ -149,9 +153,10 @@ function rift(c,random) {
 
 function panorama(random) {
   const canvas=document.createElement('canvas')
-  canvas.width=width
-  canvas.height=height
+  canvas.width=width*skyScale
+  canvas.height=height*skyScale
   const c=canvas.getContext('2d')
+  c.scale(skyScale,skyScale)
   const g=c.createLinearGradient(0,0,0,height)
   g.addColorStop(0,'#040919')
   g.addColorStop(.44,'#0c1f3b')
@@ -170,6 +175,10 @@ function panorama(random) {
   clouds(c,random)
   rift(c,random)
   const map=new T.CanvasTexture(canvas)
+  if(mobileGPU){
+    map.generateMipmaps=false
+    map.minFilter=T.LinearFilter
+  }
   map.colorSpace=T.SRGBColorSpace
   map.repeat.x=-1
   map.offset.x=1

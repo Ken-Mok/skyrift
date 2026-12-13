@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mobileGPU} from './device'
 
 // Reuse a single hand-painted atlas on all architectural surfaces. Every
 // destructible tower, including its signs and rooftop kit, is one draw.
@@ -6,14 +7,21 @@ const lights = ['#42efff', '#ffac55', '#8992ff', '#ff5178', '#68ffcd']
 const ads = ['星港', '電光', '九龍', '夜航', '天空', '極速', '南星', '明日', '幻影', '銀河', '霓虹', '新都', '北辰', '軌道', '海岸']
 const white = [1922, 1540, 120, 122]
 const roofTiles = [1922, 1680, 124, 124]
+// Mobile packs the full-resolution 128 × 512 signs into two rows below
+// half-size windows. The last slot contains the roof and plain white tiles.
+const atlasWidth=mobileGPU?1024:2048
+const atlasHeight=mobileGPU?1792:2048
+const glassScale=atlasWidth/2048
+const signRow=x=>1536*glassScale+Math.floor(x/atlasWidth)*512
 const randFn = () => {
   let seed = 1827351973
   return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
 }
 
-function paint(size) {
+function paint(width,height=width) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
+  canvas.width = width
+  canvas.height = height
   const c = canvas.getContext('2d')
   function rect(col,x,y,w,h) {
     c.fillStyle = col
@@ -29,7 +37,9 @@ function paint(size) {
 }
 
 function cityAtlas(random) {
-  const {c,rect,texture} = paint(2048)
+  const {c,rect,texture} = paint(atlasWidth,atlasHeight)
+  c.save()
+  c.scale(glassScale,glassScale)
   rect('#132133',0,0,2048,2048)
   const palette = [
     ['#355b83','#7bccef','#d9f9ff','#ffb572'],
@@ -65,7 +75,7 @@ function cityAtlas(random) {
         x += step-w
         if (random()<lit) {
           const col = random()<.15 ? colors[3] : random()<.2 ? colors[2] : colors[1]
-          c.shadowBlur = 13
+          c.shadowBlur = 13*glassScale
           c.shadowColor = col
           c.globalAlpha = .4 + random()*.56
           rect(col,x,y+15,w,36)
@@ -84,9 +94,10 @@ function cityAtlas(random) {
     }
     c.restore()
   }
+  c.restore()
   for (let i=0;i<ads.length;i++) {
     c.save()
-    c.translate(i*128,1536)
+    c.translate(i*128%atlasWidth,signRow(i*128))
     const col=lights[i%5]
     rect('#071121',0,0,128,512)
     c.strokeStyle=c.fillStyle=c.shadowColor=col
@@ -109,9 +120,10 @@ function cityAtlas(random) {
     rect(col,30,393,68,5)
     c.restore()
   }
-  rect('#ffffff',1920,1536,128,128)
   c.save()
-  c.translate(1922,1680)
+  c.translate(1920%atlasWidth,signRow(1920))
+  rect('#ffffff',0,0,128,128)
+  c.translate(2,144)
   const weather = randFn()
   rect('#293b52',0,0,124,124)
   for(let i=0;i<12;i++) for(let j=0;j<12;j++) {
@@ -133,7 +145,9 @@ function cityAtlas(random) {
 // One seamless, 42m street tile. A strip of reflected light is split
 // into ripples and highlights to suggest rain on dark asphalt.
 function pavement(random) {
-  const {c,rect,texture} = paint(1024)
+  const size=mobileGPU?512:1024
+  const {c,rect,texture} = paint(size)
+  c.scale(size/1024,size/1024)
   rect('#1b2a3e',0,0,1024,1024)
   for (let i=0;i<3200;i++) {
     const x=random()*1024, y=random()*1024
@@ -182,12 +196,14 @@ function pavement(random) {
     }
     c.globalCompositeOperation='source-over'
   }
-  const data = c.getImageData(0,0,1024,1024)
+  const data = c.getImageData(0,0,size,size)
   for (let i=0;i<data.data.length;i+=4) {
     const noise=(random()+random()-1)*19
     for (let j=i;j<i+3;j++) data.data[j]+=noise
   }
   c.putImageData(data,0,0)
+  // Keep the subsequent seeded building layout identical on both devices.
+  for(let i=size*size;i<1024*1024;i++){random();random()}
   const tex = texture()
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.repeat.set(10,6)
@@ -206,7 +222,10 @@ function batch(material) {
     points.push(...a,...b,...c,...d)
     indices.push(n,n+1,n+2,n,n+2,n+3)
     const [tx,ty,w,h]=tex
-    const u0=(tx+2)/2048,u1=(tx+w-2)/2048,v0=1-(ty+h-2)/2048,v1=1-(ty+2)/2048
+    const scale=ty<1536?glassScale:1
+    const x=tx*scale%atlasWidth,y=ty<1536?ty*scale:signRow(tx)+ty-1536
+    const u0=(x+2*scale)/atlasWidth,u1=(x+(w-2)*scale)/atlasWidth
+    const v0=1-(y+(h-2)*scale)/atlasHeight,v1=1-(y+2*scale)/atlasHeight
     uv.push(u0,v0,u1,v0,u1,v1,u0,v1)
     tint.set(col).multiplyScalar(light)
     const {r,g,b:blue}=tint

@@ -1,3 +1,4 @@
+import {mobileGPU} from './device'
 import * as T from 'three'
 import {makeArmor} from './armor'
 const {PI,cos,sin}=Math
@@ -93,13 +94,14 @@ function showroom(){
  return {render,select:i=>{suit.setSuit(i);rot=PI-.42},rotate:dx=>rot+=dx*.012}
 }
 export function createEngine(canvas){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+ const renderer=new T.WebGLRenderer({canvas,antialias:!mobileGPU,alpha:false,powerPreference:'high-performance'})
  renderer.setClearColor(0x071321)
  const world=new T.Scene()
  light(world)
  let scale=1
  function resize(){
-  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio,Math.sqrt(2600000/(innerWidth*innerHeight)))*scale)
+  const limit=mobileGPU?1250000:2600000
+  renderer.setPixelRatio(Math.min(mobileGPU?1.35:1.65,devicePixelRatio,Math.sqrt(limit/(innerWidth*innerHeight)))*scale)
   renderer.setSize(innerWidth,innerHeight,false)
  }
  resize()

@@ -61,7 +61,7 @@ export function createHUD(){
   $('progress').firstChild.style.transform='scaleX('+done/4+')'
   text('missionText',here&&!auto?'消滅異獸　'+enemies.length+' 隻':auto?'自動導航中　'+d+' m':'前往戰區　'+d+' m')
   $('navigate').hidden=here&&!auto||done===4
-  text('navigate',auto?'G　取消導航':'G　飛往'+loc.name)
+  text('navigate',(document.body.classList.contains('mobile')?'':'G　')+(auto?'取消導航':'飛往'+loc.name))
   text('equipped',suit.name+'  /  '+suit.weapon)
   text('armorState',recharge[id]?'修復中 '+Math.ceil(recharge[id])+'s':flight?'高度 '+Math.ceil(altitude)+' m':'地面')
   $('hud').style.setProperty('--suit',suit.css)

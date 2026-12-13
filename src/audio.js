@@ -34,7 +34,7 @@ export const audio = (() => {
 
   function start() {
     if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
       return
     }
     const Context = window.AudioContext || window.webkitAudioContext
@@ -80,7 +80,7 @@ export const audio = (() => {
     document.addEventListener('visibilitychange', output)
     output()
     setInterval(schedule, 75)
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
   }
 
   function mixEngines() {

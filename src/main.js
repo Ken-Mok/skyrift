@@ -1,4 +1,5 @@
 import './style.css'
+import {createControls} from './controls'
 import {icon} from './icons'
 import {audio} from './audio'
 const $=id=>document.getElementById(id)
@@ -13,19 +14,17 @@ import {suits} from './suits'
 import {locations} from './locations'
 const canvas=$('world'),keys={}
 let engine,game,garage,mode='menu',panel='',selected=0,preview=0,muted=false,playing=false
-const isTouch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
-document.body.classList.toggle('mobile',isTouch)
-function clear(){
- for(const key of Object.keys(keys))delete keys[key]
- $('joy').firstChild.style.transform=''
-}
+const controls=createControls({
+ canvas,keys,playing:()=>playing,inGarage:()=>mode==='garage',
+ press:k=>game.press(k),look:(x,y)=>game.look(x,y),rotate:x=>garage.rotate(x),pause
+})
 function hideDialog(){
  panel=''
  $('overlay').hidden=true
  $('back').hidden=mode!=='garage'
 }
 function screen(name){
- clear()
+ controls.clear()
  document.body.dataset.mode=mode=name
  $('hangar').hidden=name!=='garage'
  $('hud').hidden=name!=='game'
@@ -37,7 +36,7 @@ function screen(name){
 function dialog(type,label,title,html,buttons){
  panel=type
  playing=false
- clear()
+ controls.clear()
  document.exitPointerLock?.()
  $('overlay').hidden=false
  $('back').hidden=!['map','guide'].includes(type)
@@ -88,14 +87,17 @@ function map(){
  const x=n=>(n+980)/1320*100,y=n=>(n+170)/840*100
  const points=locations.map((l,i)=>'<button data-to="'+i+'" style="left:'+x(l.x)+'%;top:'+y(l.z)+'%" class="'+(complete(i)?'cleared':'')+'">'+icon('pin')+'<span>'+l.name+'　'+(complete(i)?'✓':remaining[i].filter(n=>n>0).length)+'</span></button>').join('')
  const chart='<div id="chart"><svg viewBox="0 0 1320 840" preserveAspectRatio="none"><path d="M712 16h500v284H712z M732 838V534h233v-90h155v90h92v304z M59 436l70-62 95 15 57 75-41 111-80 38-104-34-45-67z M366 263l71-11 90 71 43 21-46 90-99 47-63-81 30-77z"/><path class="road" d="M725 94h472m-472 64h472m-472 60h472M805 30v254m72-254v254m72-254v254m72-254v254m72-254v254m72-254v254M750 617h443m-443 70h443m-443 70h443M806 562v254m74-254v254m74-254v254m74-254v254m74-254v254m74-254v254"/><path class="paths" d="M923 269L1099 485 470 355 160 480"/><text x="68" y="81">N ↑</text><text x="868" y="151">KOWLOON</text><text x="845" y="695">HONG KONG ISLAND</text><text x="230" y="713">OUTLYING ISLANDS</text></svg><b style="left:'+x(p.x)+'%;top:'+y(p.z)+'%"></b>'+points+'</div>'
- dialog('map','HONG KONG　/　04','作戰地圖',chart+'<p>點選戰區自動飛往目的地　·　移動或按 G 取消導航</p>',[])
+ dialog('map','HONG KONG　/　04','作戰地圖',chart+'<p>點選戰區自動飛往目的地，移動即可取消導航</p>',[])
  document.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{resume();game.navigate(+b.dataset.to)})
 }
 function guide(){
- const actions=[['W A S D','移動'],['滑鼠 / 方向鍵','轉向'],['Space','升空 ／ 懸停'],['C','下降 ／ 着陸'],['Shift','加速'],['左鍵 / J','連射'],['右鍵 / F','動力拳'],['1 2 3 / R','切換裝甲'],['X','爆甲震擊'],['E','超載衝擊'],['Q','自動鎖定'],['M','作戰地圖'],['G','導航飛行'],['Esc / P','暫停']]
- dialog('guide','PILOT MANUAL','操作指南','<div class="keys">'+actions.map(([k,s])=>'<div><kbd>'+k+'</kbd><span>'+s+'</span></div>').join('')+'</div>'+
+ const actions=controls.touch?[
+  ['左搖桿','移動'],['拖動畫面','瞄準'],['升 ／ 降','飛行、着陸'],['衝','加速'],
+  ['按住準星','連射、拖動瞄準'],['拳','動力拳'],['換裝 ／ 爆甲','更換、引爆裝甲'],['地圖','自動飛往戰區']
+ ]:[['W A S D','移動'],['滑鼠 / 方向鍵','轉向'],['Space','升空 ／ 懸停'],['C','下降 ／ 着陸'],['Shift','加速'],['左鍵 / J','連射'],['右鍵 / F','動力拳'],['1 2 3 / R','切換裝甲'],['X','爆甲震擊'],['E','超載衝擊'],['Q','自動鎖定'],['M','作戰地圖'],['G','導航飛行'],['Esc / P','暫停']]
+ dialog('guide','PILOT MANUAL','操作指南','<div class="keys '+(controls.touch?'touch-guide':'')+'">'+actions.map(([k,s])=>'<div><kbd>'+k+'</kbd><span>'+s+'</span></div>').join('')+'</div>'+
  '<p>飛到四個戰區消滅異獸。裝甲耗盡會爆甲，九秒後自動修復。<br>命中敵人儲滿能量可釋放超載衝擊。集中火力可摧毀大廈。</p>'+
- (isTouch?'<p>左搖桿移動，拖動畫面瞄準。按住準星連射，點擊地圖選擇目的地。</p>':'<p>點擊戰場鎖定滑鼠，亦可以拖動畫面瞄準。</p>'),[])
+ (controls.touch?'<p>按「鎖定」追蹤目標。右上角可切換鍵盤滑鼠。</p>':'<p>點擊戰場鎖定滑鼠，亦可以拖動畫面瞄準。</p>'),[])
 }
 async function enter(name,fn){
  if(!$('load').hidden)return
@@ -106,6 +108,11 @@ async function enter(name,fn){
   engine??=createEngine(canvas)
   fn()
   screen(name)
+  // Submit the first complete 3D frame underneath the loading screen.
+  // On WebKit it can take a few seconds to compile the first shaders.
+  if(name==='game')game.render(0)
+  else garage.render(0,performance.now()/1000,engine.renderer)
+  await new Promise(resolve=>requestAnimationFrame(resolve))
   last=performance.now()
  }catch(e){
   console.error(e)
@@ -153,6 +160,7 @@ $('expand').onclick=async()=>{
  catch{$('expand').hidden=true}
 }
 document.onfullscreenchange=()=>$('expand').innerHTML=icon(document.fullscreenElement?'shrink':'expand')
+document.addEventListener('touchend',audio.start,{passive:true})
 document.addEventListener('pointerdown',e=>{
  audio.start()
  if(e.target.closest('button'))audio.play('click')
@@ -171,65 +179,24 @@ document.addEventListener('keydown',e=>{
  if(!playing)return
  e.preventDefault()
  if(k==='KeyM'){map();return}
- keys[k]=true;game.press(k)
+ controls.keyDown(k)
 })
-document.addEventListener('keyup',e=>{delete keys[e.code]})
+document.addEventListener('keyup',e=>controls.keyUp(e.code))
 window.addEventListener('blur',()=>{if(playing)pause()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()})
-canvas.oncontextmenu=e=>e.preventDefault()
-const fingers=new Map()
-canvas.onpointerdown=e=>{
- if(!playing&&mode!=='garage')return
- if(playing&&e.pointerType==='mouse'){
-  const k=e.button===2?'KeyF':'KeyJ'
-  keys[k]=true;game.press(k)
-  if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch(()=>{})
- }
- if(e.pointerType!=='mouse'||mode==='garage')canvas.setPointerCapture(e.pointerId)
- fingers.set(e.pointerId,[e.clientX,e.clientY])
-}
-document.addEventListener('pointermove',e=>{
- if(document.pointerLockElement&&playing){game.look(e.movementX,e.movementY);return}
- const f=fingers.get(e.pointerId)
- if(!f)return
- const dx=e.clientX-f[0],dy=e.clientY-f[1]
- if(playing)game.look(dx*(isTouch?2:1.5),dy*(isTouch?2:1.5))
- if(mode==='garage')garage.rotate(dx)
- fingers.set(e.pointerId,[e.clientX,e.clientY])
+let contextLost=false
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault()
+ contextLost=true
+ if(playing)pause()
 })
-function release(e){
- fingers.delete(e.pointerId)
- if(e.pointerType==='mouse'){keys.KeyF=false;keys.KeyJ=false}
-}
-document.addEventListener('pointerup',release)
-document.addEventListener('pointercancel',release)
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing)pause()})
-const held=new Map()
-$('hud').addEventListener('pointerdown',e=>{
- const b=e.target.closest('[data-key],#joy')
- if(!b||!playing)return
- const key=b.dataset.key||'stick'
- b.setPointerCapture(e.pointerId);held.set(e.pointerId,key)
- if(key==='stick')stick(e)
- else {keys[key]=true;game.press(key)}
-})
-function stick(e){
- const rect=$('joy').getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2
- const scale=1/Math.max(34,Math.hypot(dx,dy))
- keys.x=dx*scale;keys.z=-dy*scale
- $('joy').firstChild.style.transform='translate('+keys.x*31+'px,'+-keys.z*31+'px)'
-}
-$('hud').addEventListener('pointermove',e=>{if(held.get(e.pointerId)==='stick')stick(e)})
-$('hud').addEventListener('lostpointercapture',e=>{
- const key=held.get(e.pointerId);held.delete(e.pointerId)
- if(key==='stick'){keys.x=keys.z=0;$('joy').firstChild.style.transform=''}
- else delete keys[key]
-})
+canvas.addEventListener('webglcontextrestored',()=>{contextLost=false})
 let last=performance.now()
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.max(0,Math.min(.095,(now-last)/1000))
  last=now
+ if(contextLost||!$('load').hidden)return
  if(mode==='garage')garage.render(dt,now/1000,engine.renderer)
  if(!playing)return
  if(keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown)game.look((+!!keys.ArrowRight- +!!keys.ArrowLeft)*dt*650,(+!!keys.ArrowDown- +!!keys.ArrowUp)*dt*500)

@@ -1,4 +1,6 @@
 const paths={
+ touch:'M10 13V5a1.6 1.6 0 0 1 3.2 0v6-2a1.6 1.6 0 0 1 3.2 0v2a1.5 1.5 0 0 1 3 0v5l-2 5h-8L4 14a1.75 1.75 0 0 1 2.5-2.4L10 15m-3-7a5.2 5.2 0 1 1 9-2',
+ keyboard:'M2 5h20v14H2z M5 9h.5M9 9h.5M13 9h.5M17 9h.5M5 12h.5M9 12h.5M13 12h.5M17 12h.5M8 15.5h8',
  audio:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',
  mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6',
  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
