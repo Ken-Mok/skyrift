@@ -339,6 +339,8 @@ body.mobile{
  .mobile #chart{height:clamp(150px,46dvh,200px);width:min(62vw,440px);margin:6px auto}
  .mobile #inside:not(:empty){margin-bottom:0}
  .mobile #actions{gap:6px}
+ #actions.paused{grid-template-columns:repeat(2,1fr);width:min(76vw,480px)}
+ #actions.paused .action{min-height:44px;letter-spacing:.08em;font-size:14px}
  .mobile #dialog .eyebrow{display:none}
  .mobile #dialog p{line-height:1.55}
  .mobile .hangarUI{width:41vw;top:51%;font-size:12px}

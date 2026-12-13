@@ -79,6 +79,7 @@ export function createGame(engine,keys,onEnd){
  const hero=makeArmor(),p=hero.root.position,sh=shadow(scene,2.4),velocity=V()
  const light=new T.PointLight(0x35cfff,0,5)
  scene.add(hero.root,light)
+ engine.effects(harbour,hero.root)
  const enemies=[],orbs=[],pool=[[],[],[]]
  const orbGeometry=new T.IcosahedronGeometry(.32,1)
  const orbMaterial=new T.MeshBasicMaterial({color:0xffef8d})
@@ -103,6 +104,8 @@ export function createGame(engine,keys,onEnd){
   const dir=b.clone().sub(a)
   return !firstWall(a,dir.clone().normalize(),dir.length()).wall
  }
+ // Keep the left shoulder and both jets visible on tall phones.
+ const portraitOffset=()=>clamp(.72-innerWidth/innerHeight,0,.35)
  function reset(selected){
   while(enemies.length)recycle(enemies.pop())
   for(const orb of orbs)scene.remove(orb.mesh)
@@ -116,8 +119,8 @@ export function createGame(engine,keys,onEnd){
   fx.clear();hud.reset()
   health=100;armor=suits.map(s=>s.hp);recharge=[0,0,0];charge=50
   id=selected;suit=suits[id];hero.setSuit(id)
-  p.set(-47,14,83);hero.root.rotation.set(0,PI-.35,0);velocity.set(0,0,0)
-  yaw=PI-.35;pitch=-.215;dist=5.3;shake=0;locked=false;target=focus=result=null
+  p.set(-47,14,83);hero.root.rotation.set(0,PI-.245,0);velocity.set(0,0,0)
+  yaw=PI-.245;pitch=-.155;dist=4.92+portraitOffset()*5;shake=0;locked=false;target=focus=result=null
   time=elapsed=wave=kills=brokenBuildings=nextWave=hurt=swapCD=gunCD=fist=fire=move=bank=manual=hit=takeoff=0
   trigger=jab=0;secured=new Set();flight=true;boost=auto=false;manual=4;wave=-1;destination=0
   remaining=waves.map(w=>w.map(()=>Infinity))
@@ -287,7 +290,8 @@ export function createGame(engine,keys,onEnd){
  }
  function view(dt){
   const aim=p.clone().addScaledVector(up,1.76)
-  const shoulder=min(1.18,innerWidth/innerHeight*1.52)
+  const portrait=portraitOffset()
+  const shoulder=min(1.18,innerWidth/innerHeight*1.52+portrait*.59)
   let near=null,score=Infinity
   for(const e of enemies){
    const d=center(e).distanceTo(aim)+(visible(aim,center(e))?0:80)
@@ -303,7 +307,7 @@ export function createGame(engine,keys,onEnd){
    pitch=damp(pitch,clamp(atan2(delta.y,horizontal+1)-.05,-1.42,1.04),s,dt)
   }
   const forward=V(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
-  dist=damp(dist,boost?7.3:flight?6.1:5.3,5,dt)
+  dist=damp(dist,(boost?6.25:flight?5.12:4.9)+portrait*5,5,dt)
   const offset=V(cos(yaw),0,-sin(yaw)).multiplyScalar(shoulder).addScaledVector(forward,-dist)
   const gap=firstWall(aim,offset.clone().normalize(),offset.length()).range
   offset.setLength(max(.17,gap-.22))
@@ -311,7 +315,7 @@ export function createGame(engine,keys,onEnd){
   camera.position.y=max(camera.position.y,land(camera.position.x,camera.position.z)+.45)
   camera.position.x+=shake*(Math.random()-.5)
   camera.position.y+=shake*(Math.random()-.5)
-  camera.rotation.set(pitch,yaw,0,'YXZ')
+  camera.rotation.set(pitch,yaw,flight?bank*(boost?.065:.032):0,'YXZ')
   camera.fov=damp(camera.fov,boost?77:63,5,dt)
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
@@ -501,5 +505,5 @@ export function createGame(engine,keys,onEnd){
   city.update(dt,time);sky.update(camera,time);fx.update(dt)
   hud.draw({dt,time,camera,id,suit,charge,health,armor,recharge,hurt,hit,flight,locked,wave,enemies,target,altitude:p.y,nextWave,p,auto,remaining,destination,complete})
  }
- return {reset,update,look,press,navigate,map:()=>({p,destination,complete,remaining}),render:dt=>engine.draw(camera,dt)}
+ return {reset,update,look,press,navigate,map:()=>({p,destination,complete,remaining}),render:dt=>engine.draw(camera,dt,boost)}
 }

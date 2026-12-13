@@ -8,7 +8,7 @@ for(let i=0;i<54;i++){
   ember.style.cssText='left:'+Math.random()*100+'%;top:'+(48+Math.random()*80)+'%;animation-delay:-'+Math.random()*8+'s;animation-duration:'+(4+Math.random()*6)+'s'
   $('embers').append(ember)
 }
-import {createEngine} from './engine'
+import {createEngine,qualityLabel,nextQuality} from './engine'
 import {createGame} from './game'
 import {suits} from './suits'
 import {locations} from './locations'
@@ -43,6 +43,7 @@ function dialog(type,label,title,html,buttons){
  $('heading').textContent=title
  $('section').textContent=label
  $('inside').innerHTML=html
+ $('actions').classList.toggle('paused',type==='pause')
  $('actions').replaceChildren()
  buttons.forEach(([img,name,fn],i)=>{
   const b=document.createElement('button')
@@ -77,7 +78,15 @@ function finish({result,kills,brokenBuildings,elapsed}){
 }
 function pause(){
  audio.mode('pause')
- dialog('pause','SYSTEM STANDBY','戰鬥暫停','',[['go','繼續戰鬥',resume],['pin','作戰地圖',map],['pad','操作指南',guide],['retry','重新開始',start],['home','主選單',menu]])
+ const label=()=>'畫質 · '+qualityLabel()
+ function changeQuality(event){
+  nextQuality()
+  event.currentTarget.innerHTML=icon('quality')+label()
+ }
+ dialog('pause','SYSTEM STANDBY','戰鬥暫停','',[
+  ['go','繼續戰鬥',resume],['pin','作戰地圖',map],['pad','操作指南',guide],
+  ['retry','重新開始',start],['quality',label(),changeQuality],['home','主選單',menu]
+ ])
 }
 let fromPause=false
 function map(){
@@ -111,7 +120,7 @@ async function enter(name,fn){
   // Submit the first complete 3D frame underneath the loading screen.
   // On WebKit it can take a few seconds to compile the first shaders.
   if(name==='game')game.render(0)
-  else garage.render(0,performance.now()/1000,engine.renderer)
+  else garage.render(0,performance.now()/1000)
   await new Promise(resolve=>requestAnimationFrame(resolve))
   last=performance.now()
  }catch(e){
@@ -197,7 +206,7 @@ function frame(now){
  const dt=Math.max(0,Math.min(.095,(now-last)/1000))
  last=now
  if(contextLost||!$('load').hidden)return
- if(mode==='garage')garage.render(dt,now/1000,engine.renderer)
+ if(mode==='garage')garage.render(dt,now/1000)
  if(!playing)return
  if(keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown)game.look((+!!keys.ArrowRight- +!!keys.ArrowLeft)*dt*650,(+!!keys.ArrowDown- +!!keys.ArrowUp)*dt*500)
  game.update(dt);game.render(dt)

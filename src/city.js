@@ -51,6 +51,7 @@ function cityAtlas(random) {
     ['#3a6783','#6de1ea','#d8ffff','#489ccc'],
     ['#284268','#749ac6','#ffeecc','#eeb890']
   ]
+  const detail=randFn()
   for (let i=0;i<8;i++) {
     c.save()
     c.translate(i%4*512, Math.floor(i/4)*768)
@@ -88,10 +89,38 @@ function cityAtlas(random) {
             rect('#0a173077',x+w*.22*h,y+51-high,w*.22,high)
           }
         } else rect('#030f1d55',x,y+14,w,37)
+        // Curtain wall mullions, interior highlights and blind slats.
+        if(detail()>.7){
+          const end=3+detail()*5
+          for(let j=0;j<end;j++)rect('#0713296b',x,y+17+3*j,w,1.6)
+        }
+        rect('#03091577',x,y+13,3,40)
+        rect('#86d7fd57',x+2,y+13,w-3,1)
+        rect('#06172ba8',x,y+50,w,4)
+        rect('#51759588',x,y+53,w,1)
         if (i%2===0) rect('#102237aa',x+w*.5,y+15,2,36)
         if (i%3===2) rect('#112332aa',x,y+27,w,3)
       }
     }
+    c.save()
+    c.beginPath()
+    c.rect(0,0,512,768)
+    c.clip()
+    const glint=c.createLinearGradient(0,0,512,128)
+    glint.addColorStop(0,'#0016299a')
+    glint.addColorStop(.14,'#00162900')
+    glint.addColorStop(.31,'#5fcbfa24')
+    glint.addColorStop(.315,'#26416b19')
+    glint.addColorStop(.50,'#01102420')
+    glint.addColorStop(.51,'#70cdff21')
+    glint.addColorStop(.75,'#59dafa03')
+    glint.addColorStop(1,'#06102dba')
+    rect(glint,0,0,512,768)
+    for(let j=0;j<55;j++){
+      const x=detail()*512
+      rect('#c7ecff0e',x,detail()*700,1.1,detail()*128)
+    }
+    c.restore()
     c.restore()
   }
   c.restore()
@@ -139,6 +168,29 @@ function cityAtlas(random) {
   rect('#152439c9',24,31,79,62)
   rect('#11223885',21,28,85,68)
   c.restore()
+  // Small shop fascias share a single free corner of the same atlas.
+  const shops=[
+    ['金港茶餐廳','GOLDEN PORT','#ffad54','#422328'],
+    ['九龍冰室','KOWLOON CAFÉ','#fb596c','#4b192d'],
+    ['深海科技','DEEP BLUE','#54e5ff','#10294b'],
+    ['星光戲院','STAR CINEMA','#ff7fdc','#391542']
+  ]
+  for(const [i,[title,sub,col,bg]] of shops.entries()){
+    c.save()
+    c.translate(1920%atlasWidth,signRow(1920)+272+i*60)
+    rect(bg,0,0,128,60)
+    c.fillStyle=c.shadowColor=col
+    c.textAlign='center'
+    c.shadowBlur=5
+    c.font='bold 23px "Noto Sans TC","Microsoft JhengHei",sans-serif'
+    c.fillText(title,64,31,117)
+    c.shadowBlur=0
+    c.fillStyle='#edfff5'
+    c.font='bold 10px sans-serif'
+    c.fillText(sub,64,47)
+    rect(col,3,53,122,2)
+    c.restore()
+  }
   return texture()
 }
 
@@ -214,18 +266,19 @@ const sides = [[1,0],[0,-1],[-1,0],[0,1]]
 const shade = [1,.64,.79,.91]
 const whiteTint = '#ffffff'
 
-function batch(material) {
+function batch(material,backdrop=false) {
+  const textureWidth=backdrop?768:atlasWidth,textureHeight=backdrop?768:atlasHeight
   let points=[], uv=[], colors=[], indices=[]
   const tint = new T.Color()
   function face(a,b,c,d,col,tex=white,light=1,ambient=1) {
     const n = points.length/3
     points.push(...a,...b,...c,...d)
     indices.push(n,n+1,n+2,n,n+2,n+3)
-    const [tx,ty,w,h]=tex
-    const scale=ty<1536?glassScale:1
+    const [tx,ty,w,h]=backdrop&&tex===white?[0,721,196,44]:tex
+    const scale=!backdrop&&ty<1536?glassScale:1
     const x=tx*scale%atlasWidth,y=ty<1536?ty*scale:signRow(tx)+ty-1536
-    const u0=(x+2*scale)/atlasWidth,u1=(x+(w-2)*scale)/atlasWidth
-    const v0=1-(y+(h-2)*scale)/atlasHeight,v1=1-(y+2*scale)/atlasHeight
+    const u0=(x+2*scale)/textureWidth,u1=(x+(w-2)*scale)/textureWidth
+    const v0=1-(y+(h-2)*scale)/textureHeight,v1=1-(y+2*scale)/textureHeight
     uv.push(u0,v0,u1,v0,u1,v1,u0,v1)
     tint.set(col).multiplyScalar(light)
     const {r,g,b:blue}=tint
@@ -274,7 +327,7 @@ function tower(material, w,h,d,type,sign,random) {
     box(x,y,z,width,height,depth,col,white,1,1.15,true)
 
   // Ground-floor shop windows behind a long canopy
-  box(0,0,0,w-.7,podium,d-.7,whiteTint,glass(type,4),.32)
+  box(0,0,0,w-.7,podium,d-.7,whiteTint,glass(5,4),.45,1.4)
   box(0,.03,0,w+.75,.18,d+.75,steel)
   box(0,3.78,0,w+.78,.93,d+.78,dark)
   luminous(0,3.88,0,w+.8,.085,d+.8,accent)
@@ -282,7 +335,8 @@ function tower(material, w,h,d,type,sign,random) {
   box(0,4.55,0,w+.88,.045,d+.88,steel)
   for (const sx of [-1,1]) for (const sz of [-1,1]) {
     box(sx*(w/2-.3),0,sz*(d/2-.3),.73,4,.73,dark)
-    luminous(sx*(w/2-.3),.45,sz*(d/2-.3),.75,2.54,.75)
+    luminous(sx*(w/2-.3),.32,sz*(d/2-.3),.78,.13,.78)
+    luminous(sx*(w/2-.3),2.93,sz*(d/2-.3),.78,.27,.78)
   }
 
   function segment(y,top,width,depth) {
@@ -328,6 +382,24 @@ function tower(material, w,h,d,type,sign,random) {
     local(0,.25,depth/2+.3,3,3.15,.1,'#122538')
     local(0,3.22,depth/2+.44,3.24,.1,.33,'#affaff')
     for (const k of [-1,1]) local(k*1.48,.27,depth/2+.4,.085,3,.12,'#81c6e0')
+    local(0,.12,depth/2+.73,4,.18,.82,'#365578')
+    local(0,.4,depth/2+.31,.065,2.74,.06,'#5b7781')
+    const widthGlass=(width-5)/2
+    for(const k of [-1,1]){
+      const u=k*(width*.25+.95)
+      const view=depth/2-.24
+      const col=lights[(sign+s+(k+1)*2)%lights.length]
+      local(u,.29,view,widthGlass,.42,.16,slate)
+      local(u,3.1,view,widthGlass,.64,.22,'#081731')
+      local(u,3.06,view,widthGlass,.054,.26,col)
+      for(let j=-1;j<=1;j++) local(u+j*widthGlass*.36,.68,view,.095,2.47,.14,dark)
+      if((k+s+sign)%2===0||k===1){
+        const tile=(sign+s+k+1)%4
+        local(u,3.45,depth/2+.53,4.15,1.77,.48,'#071324')
+        panel(s,a*u-b*(depth/2+.8),3.5,a*(depth/2+.8)+b*u,
+          4,1.63,whiteTint,[1920,1808+tile*60,128,60],1.74)
+      }
+    }
     if (random()>.82) continue
     const id=(sign+Math.floor(s/2)*5)%ads.length
     const signH=Math.min(shoulder-6,8+random()*5),signW=signH*.25
@@ -531,16 +603,6 @@ function quay(material,wanchai) {
       place(u,depth,-1.96,.68,.36,1.67,'#142436')
     }
   }
-  if(!wanchai) {
-    // Match the four-metre promenade tiles south of the plaza.
-    box(-82,-.38,105,4,.38,42,'#47586b',white,1,1,true)
-    box(-40,-.38,92,80,.38,16,'#47586b',white,1,1,true)
-    for(let x=-80;x<=0;x+=4) {
-      box(x,0,92,.06,.018,16,'#2c3d53',white,1,1,true)
-      box(x,0,85,.83,.022,.12,'#a3f6ff',white,1,1,true)
-    }
-    for(let z=84;z<100;z+=4) box(-42,0,z,84,.015,.06,'#2c3d53',white,1,1,true)
-  }
   return mesh()
 }
 
@@ -556,15 +618,286 @@ function districtGround(scene,material,road,wanchai) {
   const street=new T.LOD()
   street.addLevel(poles,0)
   street.addLevel(new T.Group(),310)
-  group.add(ground,quay(material,wanchai),street)
+  const edge=quay(material,wanchai)
+  ground.userData.ground=true
+  group.add(ground,edge,street)
   group.position.z=wanchai?500:0
   scene.add(group)
 }
 
+// Distant residential streets and office districts back the playable city.
+// Pre-bake many small varied windows into a narrow texture instead of
+// generating millions of window triangles. The same tile also holds asphalt.
+function skylineAtlas(random){
+  const {c,rect,texture}=paint(768,768)
+  rect('#112139',0,0,768,768)
+  const moods=['#fedea8','#87c7ff','#d4f7ff','#ffb873','#85edf1','#879eff','#bedfff','#f9c686']
+  for(let i=0;i<8;i++){
+    const tile=i*96, color=moods[i]
+    const grad=c.createLinearGradient(tile,0,tile+96,0)
+    grad.addColorStop(0,'#0c1c32')
+    grad.addColorStop(.39,i%2?'#265778':'#35435b')
+    grad.addColorStop(.96,'#142739')
+    rect(grad,tile,0,96,720)
+    for(let j=0;j<72;j++){
+      const y=j*10
+      const active=random()>.82?.91:.31
+      rect('#091725',tile,y,96,i%2?2:3)
+      for(let column=0;column<12;column++){
+        const x=tile+column*8
+        rect('#09162c',x,y,1,10)
+        if(random()>active)continue
+        const hue=random()>.2?color:moods[Math.floor(random()*8)]
+        c.globalAlpha=.4+random()*.6
+        rect(hue,x+1,y+3,6,5)
+        rect('#fffaf4',x+1,y+3,6,1)
+        if(random()>.6)rect('#071130a8',x+1,y+5,6,2)
+        c.globalAlpha=1
+      }
+    }
+    if(i%3===1)for(let x=0;x<96;x+=16)rect('#1e2b3d',tile+x,0,2,720)
+  }
+  rect('#ffffff',0,720,768,48)
+  const tex=texture()
+  tex.anisotropy=1
+  return tex
+}
+
+function skyline(scene){
+  const random=randFn(),range=(min,max)=>min+random()*(max-min)
+  const colors=['#68ebff','#80e8ff','#fe9854','#ffa83c','#42ffd7','#96adff','#f85595']
+  const material=new T.MeshBasicMaterial({map:skylineAtlas(random),vertexColors:true,toneMapped:false})
+  // Each district is rendered in a single call. All dimensions stay outside
+  // the playable streets, including the bases above the harbour waterline.
+  const warning=[],beams=[],quays=[]
+  for(const direction of [-1,1]){
+    const shore=direction===1?632:-132
+    const {box,mesh,panel,face}=batch(material,true)
+    const blank=[0,721,196,44]
+    const slab=(x,y,z,w,h,d,tint,intensity=1,roof=true)=>
+      box(x,y,z,w,h,d,tint,blank,1,intensity,roof)
+    const hColor=direction===1?'#ffb977':'#ffe797'
+    const spacing=34
+    for(let row=0;row<5;row++){
+      const z=shore+direction*(19+row*36)
+      // A stepped waterfront avoids a straight artificial edge beyond the bay.
+      const left=12-(row<2?2-row:0),right=12-(row===0?1:0)
+      const length=(right+left+1)*spacing
+      const centre=(right-left)*spacing/2
+      slab(centre,-3,z,length,2.96,36.04,'#192f46')
+      slab(centre,0,z-17*direction,length,.47,.56,hColor,1.8)
+      slab(centre,0,z+17*direction,length,.24,.32,'#95d7ff',.83)
+      for(let col=-left;col<=right;col++){
+        const x=col*spacing
+        slab(x,0,z,30,.33,30,'#2c445d')
+        slab(x+16,-.03,z,.23,.1,34,'#ffb868',1.9)
+        const d=range(15,27),w=range(15,27)
+        const jx=x+range(-1.5,1.5),jz=z+range(-1.5,1.5)
+        const seed=random()
+        const zone=Math.cos(col*.88+direction*2)+Math.sin(col*1.37+direction)
+        const h=Math.max(16,Math.round(30+row*4+22*zone+seed*58))
+        // Vary crown heights and materials in districts, favouring a few
+        // brilliant spires over continuous neon on every silhouette.
+        const keySpire=direction===1?[[2,-11],[3,1],[1,7],[3,-4]]:[[1,-7],[2,4],[3,10]]
+        const main=keySpire.some(([r,c])=>row===r&&col===c)
+        const height=main?range(135,190):h
+        const color=colors[Math.floor(random()*colors.length)]
+        const style=Math.floor(random()*8)
+        const office=(x,y,z,w,h,d,style,power)=>{
+          const tex=[style*96,0,96,Math.min(720,Math.round(h/2.6)*10)]
+          box(x,y,z,w,h,d,whiteTint,tex,.54,power,'#32445d')
+        }
+        office(jx,0,jz,w+2,8,d+2,(style+1)%8,1.4)
+        office(jx,8,jz,w,height-8,d,style,range(.78,1.9))
+        const edge=jz+direction*(-d/2-.16)
+        if(style>4||main){
+          const pieces=main?6:3
+          for(let k=1;k<=pieces;k++){
+            const y=8+(height-8)*k/pieces
+            if(style===5||main)slab(jx,y-.96,jz,w+.22,.72,d+.22,color,main?2.6:1.28)
+          }
+          for(let k of [-1,1]){
+            panel(direction===1?2:0,jx+k*(w/2-.5),8,edge,main?1.48:.82,height-8,color,blank,main?2.15:1.1,.47)
+          }
+        }else if(style===2||style===3){
+          const interval=(height-9)*.25
+          for(let k=0;k<4;k++){
+            const xa=jx+(k%2===0?1:-1)*w*.44*direction
+            const xb=2*jx-xa,y=8+interval*k
+            const strip=(x,y)=>[x,y,edge]
+            face(strip(xa,y),strip(xa-direction*.61,y),strip(xb-direction*.61,y+interval),strip(xb,y+interval),
+              color,blank,1.24)
+          }
+        }
+        if(main||style===0){
+          const roof=main?29+21*Math.sin(col):7
+          office(jx,height,jz,w*.72,roof,d*.74,(style+2)%8,1.4)
+          slab(jx,height+roof,jz,w*.73,1.35,d*.75,color,2.2)
+          slab(jx,height+roof+1,jz,w*.4,2,d*.46,'#668197')
+          if(main){
+            for(const s of [-1,1])for(let i=-1;i<=1;i++){
+              slab(jx+(.3*w*i),height+1,jz+s*d*.375,.7,roof+4,.49,color,2.9)
+            }
+          }
+          const tip=height+roof+(main?20:6)
+          slab(jx,height+roof,jz,.74,tip-height-roof,.74,'#b5d8f7')
+          warning.push(jx,tip,jz)
+          if(main)beams.push([jx,tip-1,jz])
+        }else{
+          slab(jx,height,jz,w*.66,range(2,6),d*.54,'#314a62')
+          if(style%2===1){
+            slab(jx,height-.41,jz,w+.17,.42,d+.17,color,1.64)
+            warning.push(jx,height+3,jz)
+          }
+        }
+      }
+    }
+    // Continue the silhouette around the bends of the bay. Low-rise
+    // neighbourhoods follow the mountain foothills at either side.
+    const edgeRandom=randFn()
+    for(const dir of [-1,1])for(let j=0;j<13;j++){
+      const x=dir*(12.5+j)*spacing
+      const z0=shore+direction*(j<4?76:120)
+      const depth=182-Math.abs(z0-shore)
+      slab(x,-3,z0+direction*depth*.5,34,2.98,depth,'#26344c')
+      slab(x,0,z0,34,.58,.8,hColor,2.46)
+      for(let k=0;k<3;k++){
+        const z=z0+direction*(13+k*depth/3)
+        const style=Math.floor(edgeRandom()*8)
+        const height=16+Math.pow(edgeRandom(),2)*56+13*Math.sin(j*.55)
+        box(x,0,z,26,height,depth/3.6,whiteTint,[style*96,0,96,Math.max(20,height*4)],.56,1.45,'#344565')
+        slab(x,height,z,26.15,.7,depth/3.5,colors[style%7],1.8)
+      }
+      quays.push(x,1.6,z0)
+    }
+    const district=mesh()
+    scene.add(district)
+  }
+  const beacons=bloom(warning,13,'#ff5845')
+  scene.add(beacons,bloom(quays,26,'#ff9954'))
+  return lightShow(scene,beams,beacons)
+}
+
+// Each tapered beam is a camera-facing ribbon. A soft angular falloff gives
+// the appearance of illuminated mist, with no ray marching on mobile.
+function lightShow(scene,sources,beacons){
+  const vertices=[],indices=[]
+  for(const [x,y,z] of sources){
+    for(const sign of [-1,1]){
+      const base=vertices.length/5
+      for(const h of [0,1])for(const w of [-1,1])vertices.push(x,y,z,w,sign*(h+1))
+      indices.push(base,base+1,base+2,base+2,base+1,base+3)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  const packed=new T.InterleavedBuffer(new Float32Array(vertices),5)
+  geo.setAttribute('position',new T.InterleavedBufferAttribute(packed,3,0))
+  geo.setAttribute('uv',new T.InterleavedBufferAttribute(packed,2,3))
+  geo.setIndex(indices)
+  const mat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,forceSinglePass:true,
+    uniforms:{clock:{value:0}},
+    vertexShader:`
+      varying vec2 vBeam;
+      uniform float clock;
+      void main(){
+        float v=abs(uv.y)-1.;
+        vBeam=vec2(uv.x,v);
+        float phase=position.x*.11+position.z*.27;
+        float theta=.24+sin(clock*.29+phase)*.37;
+        vec3 axis=normalize(vec3(theta*sign(uv.y),1.,cos(clock*.24+phase)*.33));
+        vec3 dir=normalize(cross(axis,cameraPosition-position));
+        vec3 p=position+axis*v*154.+dir*uv.x*(.32+v*11.);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 vBeam;
+      void main(){
+        float a=(1.-smoothstep(.0,1.,abs(vBeam.x)))*pow(1.-vBeam.y,2.);
+        gl_FragColor=vec4(.34,.69,1.,.26*a);
+      }`
+  })
+  const show=new T.Mesh(geo,mat)
+  show.frustumCulled=false
+  scene.add(show)
+  return time=>{
+    mat.uniforms.clock.value=time
+    beacons.material.opacity=.24+.68*Math.pow(.5+.5*Math.sin(time*3),5)
+  }
+}
+
+// Observation wheel at the central waterfront. The rim and spokes rotate
+// together, while each suspended gondola stays level with the promenade.
+function observationWheel(scene,material){
+  const {sin,cos,PI}=Math, full=2*PI, radius=16, cars=30
+  const wheel=new T.Group()
+  wheel.position.set(-152,19.8,375)
+  wheel.rotation.y=-.08
+  const base=batch(material),rim=batch(material),car=batch(material)
+  const red='#ff3f4f',scarlet='#af153f',pearl='#ffe4c8'
+  function rail(batch,a,b,width,col,strength=1){
+    const A=new T.Vector3(...a), B=new T.Vector3(...b), axis=B.clone().sub(A).normalize()
+    const U=new T.Vector3(0,0,1).cross(axis).normalize().multiplyScalar(width)
+    const V=axis.clone().cross(U)
+    const ring=p=>[U,V,U.clone().negate(),V.clone().negate()].map(r=>p.clone().add(r).toArray())
+    const start=ring(A),end=ring(B)
+    for(let n=0;n<4;n++){
+      const next=(n+1)%4
+      batch.face(start[n],start[next],end[next],end[n],col,white,strength*(n===0?.7:1))
+    }
+  }
+  const xy=(angle,r,z)=>[r*cos(angle),r*sin(angle),z]
+  for(const side of [-1,1]){
+    for(const dir of [-1,1]){
+      const p=[dir*8,-19.6,side*4.4],q=[0,.1,side*2.6]
+      rail(base,p,q,.42,'#91a7bb')
+      rail(base,[p[0]+dir*.29,p[1],p[2]],[dir*.36,0,q[2]],.12,pearl,2)
+      base.box(p[0],-19.65,p[2],2.8,1.15,1.41,dark)
+    }
+    for(let k=0;k<cars;k++){
+      const a=k/cars*full,b=(k+1)/cars*full
+      rail(rim,[0,0,side*1.2],xy(a,radius-.35,side*1.52),.057,k%3===0?pearl:scarlet,1.55)
+      rail(rim,xy(a,radius,side*1.52),xy(b,radius,side*1.52),.22,red,2.7)
+      rail(rim,xy(a,radius-.91,side*1.52),xy(b,radius-.91,side*1.52),.14,scarlet,1.7)
+      rail(rim,xy(a,radius,side*1.52),xy((a+b)*.5,radius-.91,side*1.52),.098,pearl)
+      rim.box(radius*cos(a),radius*sin(a)-.2,side*1.52,.45,.46,.48,pearl,white,1,2.75,true)
+    }
+  }
+  base.box(0,-19.7,0,24,.85,10,'#59657c')
+  base.box(0,-18.9,0,23,.26,10.05,red,white,1,2.4,true)
+  for(let k=0;k<32;k++){
+    const a=k/32*full,b=(k+1)/32*full
+    for(const dir of [-1,1])base.face([0,0,2.95*dir],xy(a*dir,1.96,2.95*dir),xy(b*dir,1.96,2.95*dir),[0,0,2.95*dir],red,white,2.4,.38)
+    base.face(xy(a,1.96,-2.95),xy(b,1.96,-2.95),xy(b,1.96,2.95),xy(a,1.96,2.95),dark)
+    rail(base,xy(a,1.92,-3),xy(b,1.92,-3),.13,pearl,1.9)
+  }
+  car.box(0,-1.2,0,1.58,.46,2.47,scarlet)
+  car.box(0,-.74,0,1.57,.97,2.48,'#4f99b7',white,1,1.15)
+  car.box(0,-.1,0,1.61,.2,2.5,pearl,white,1,1.9,true)
+  car.box(0,.21,0,1.68,.28,2.54,red,white,.88,1.5,true)
+  const frame=rim.mesh()
+  const pods=new T.InstancedMesh(car.mesh().geometry,material,cars)
+  pods.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  pods.boundingSphere=new T.Sphere(new T.Vector3(),radius+3)
+  wheel.add(base.mesh(),frame,pods)
+  scene.add(wheel)
+  const transform=new T.Matrix4()
+  return time=>{
+    frame.rotation.z=time*.04
+    for(let i=0;i<cars;i++){
+      const a=frame.rotation.z+full*i/cars
+      pods.setMatrixAt(i,transform.makeTranslation(radius*cos(a),radius*sin(a),0))
+    }
+    pods.instanceMatrix.needsUpdate=true
+  }
+}
+
 export function makeCity(scene) {
+  const updateSkyline=skyline(scene)
   const random=randFn()
   const material=new T.MeshBasicMaterial({map:cityAtlas(random),vertexColors:true,toneMapped:false})
   const road=new T.MeshBasicMaterial({map:pavement(random),toneMapped:false})
+  const updateWheel=observationWheel(scene,material)
   const buildings=[]
   for (const wanchai of [false,true]) {
     districtGround(scene,material,road,wanchai)
@@ -612,6 +945,8 @@ export function makeCity(scene) {
   const beacons=bloom(masts.flatMap(({x,z,h,group})=>[x+group.userData.mastX,h+9.4,z]),5,'#ff3f29')
   scene.add(beacons)
   function update(dt,time) {
+    updateSkyline(time)
+    updateWheel(time)
     beacons.material.opacity=.2+.8*Math.pow(.5+.5*Math.sin(time*4),4)
     const pos=beacons.geometry.attributes.position
     let dirty=false

@@ -1,13 +1,15 @@
+import {probe,makeReflections} from './reflections'
+import {makeOptics} from './optics'
 import {mobileGPU} from './device'
 import * as T from 'three'
 import {makeArmor} from './armor'
-const {PI,cos,sin}=Math
+const {PI,sin}=Math
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 export const clamp=T.MathUtils.clamp
 function light(scene){
- const hemi=new T.HemisphereLight(0xd2e5ff,0x7f879d,1.65)
+ const hemi=new T.HemisphereLight(0xc1deff,0x787baa,1.06)
  scene.add(hemi)
- for(const [color,power,x,y,z] of [[0xf7fcff,2.4,6,9,4],[0x36cdff,3.3,-3,2,-4],[0xff8035,2.4,5,1,-5]]){
+ for(const [color,power,x,y,z] of [[0xfff4df,2.65,-145,190,-80],[0x29beff,3.85,5,3,-4],[0xff751f,3.45,-4,1,5],[0xdbf3ff,1.7,3,6,5]]){
   const light=new T.DirectionalLight(color,power)
   light.position.set(x,y,z)
   scene.add(light)
@@ -38,9 +40,11 @@ export function shadow(scene,size){
  scene.add(shadow)
  return shadow
 }
-function showroom(){
+function showroom(optics,env){
  const scene=new T.Scene()
  light(scene)
+ scene.environment=env
+ scene.environmentIntensity=.65
  scene.background=texture(1024,(ctx,r)=>{
   const g=ctx.createRadialGradient(190,-80,0,190,-80,620)
   g.addColorStop(0,'#316386');g.addColorStop(.6,'#11273f');g.addColorStop(1,'#050e1b')
@@ -81,7 +85,7 @@ function showroom(){
  camera.position.set(0,1.59,5.15)
  camera.lookAt(0,1.14,0)
  let rot=PI-.42
- function render(dt,time,renderer){
+ function render(dt,time){
   const narrow=innerWidth/innerHeight<.88
   camera.aspect=innerWidth/innerHeight
   camera.setViewOffset(innerWidth,innerHeight,innerWidth*(narrow?0:-.19),innerHeight*(narrow?.22:0),innerWidth,innerHeight)
@@ -89,40 +93,83 @@ function showroom(){
   camera.updateProjectionMatrix()
   suit.root.rotation.y=rot+.09*sin(time*.85)
   suit.pose({time,dt})
-  renderer.render(scene,camera)
+  optics.draw(scene,camera,false,null,0,dt)
  }
  return {render,select:i=>{suit.setSuit(i);rot=PI-.42},rotate:dx=>rot+=dx*.012}
 }
+const qualityModes=['自動','流暢','細緻']
+const preference='skyrift-quality-v2'
+let preset=0
+try{preset=Number(localStorage.getItem(preference))||0}catch{}
+if(!qualityModes[preset])preset=0
+export function qualityLabel(){return qualityModes[preset]}
+export function nextQuality(){
+ preset=(preset+1)%qualityModes.length
+ try{localStorage.setItem(preference,String(preset))}catch{}
+}
+
 export function createEngine(canvas){
- const renderer=new T.WebGLRenderer({canvas,antialias:!mobileGPU,alpha:false,powerPreference:'high-performance'})
+ const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
  renderer.setClearColor(0x071321)
+ const optics=makeOptics(renderer)
  const world=new T.Scene()
+ if(renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')){
+  world.environment=probe()
+  world.environmentIntensity=.58
+ }
  light(world)
- let scale=1
+ let scale=1,lastPreset=preset
  function resize(){
-  const limit=mobileGPU?1250000:2600000
-  renderer.setPixelRatio(Math.min(mobileGPU?1.35:1.65,devicePixelRatio,Math.sqrt(limit/(innerWidth*innerHeight)))*scale)
+  const limit=preset===1?(mobileGPU?670000:1150000):(mobileGPU?1250000:2300000)
+  const dpr=Math.min(preset===1?1:mobileGPU?1.5:1.65,devicePixelRatio,Math.sqrt(limit/(innerWidth*innerHeight)))
+  renderer.setPixelRatio(dpr*scale)
   renderer.setSize(innerWidth,innerHeight,false)
  }
  resize()
  window.addEventListener('resize',resize)
- let hangar
- let total=0,frames=0
+ let hangar,mirror,player
+ // Avoid repeatedly switching render targets near the quality boundary.
+ // Faster sampling during sustained drops gets slower GPUs out of high mode early.
+ let total=0,frames=0,recovered=0,reduced=false
  return {
   world,renderer,
-  garage(){return hangar??=showroom()},
-  draw(camera,dt){
+  garage(){return hangar??=showroom(optics,world.environment)},
+  effects(harbour,root){
+   mirror=makeReflections(renderer,world,harbour)
+   player=root.position
+  },
+  draw(camera,dt,sprinting){
    if(camera.aspect!==innerWidth/innerHeight){
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
    }
-   total+=dt;frames++
-   if(total>1.6){
-    const next=clamp(scale*(frames/total<33?.83:frames/total>56?1.08:1),.6,1)
+   if(preset!==lastPreset){
+    lastPreset=preset
+    scale=1;total=frames=recovered=0;reduced=false
+    resize()
+   }
+   if(dt>0){total+=dt;frames++}
+   const fps=total>0?frames/total:60
+   if(total>1.8||(frames>=5&&fps<18)){
+    const floor=preset===2?.79:mobileGPU?.68:.65
+    const factor=fps<18?.74:fps<32?.86:fps>54?1.06:1
+    const next=clamp(scale*factor,floor,1)
+    if(next<.8)reduced=true
+    recovered=next===1&&fps>54?recovered+total:0
+    if(recovered>5)reduced=false
     total=frames=0
     if(next!==scale){scale=next;resize()}
    }
-   renderer.render(world,camera)
+   const high=preset===2||(preset===0&&!mobileGPU&&!reduced)
+   if(high){
+    // Layer 1 is reserved for solid casters. Skip sprites and distant sky.
+    world.traverseVisible(obj=>{
+     if(obj.isMesh && !obj.material.transparent && (obj.castShadow||obj.material.isMeshBasicMaterial)
+       && obj.material.fog && !obj.userData.ground)obj.layers.enable(1)
+    })
+   }
+   mirror(camera,high)
+   optics.draw(world,camera,high,player,sprinting?1:0,dt)
   }
  }
 }

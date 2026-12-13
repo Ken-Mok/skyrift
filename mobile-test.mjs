@@ -18,7 +18,11 @@ const tablet = {
 }
 const desktop = { viewport: { width: 1366, height: 768 }, hasTouch: false }
 const snap = (page, name) => page.screenshot({ path: '/tmp/skyrift-' + name + '.jpg', quality: 88 })
-const atSpawn = page => page.locator('#armorState').filter({ hasText: /高度\s*14\s*m/ }).waitFor({ state: 'attached' })
+async function atSpawn(page) {
+  await page.locator('#armorState').filter({ hasText: /高度\s*14\s*m/ }).waitFor({ state: 'attached' })
+  // The HUD is populated before WebGL submits the first frame.
+  await page.locator('#load').waitFor({ state: 'hidden' })
+}
 
 async function overlay(page, enabled) {
   await page.waitForSelector(enabled ? 'body.mobile' : 'body:not(.mobile)', { state: 'attached', timeout: 5000 })

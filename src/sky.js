@@ -3,7 +3,7 @@ import {mobileGPU} from './device'
 
 // The whole upper hemisphere is drawn once into a panoramic texture.
 // The ember layer is the only moving part of the sky.
-const width=4096, height=1024, horizon=0x365478
+const width=4096, height=1024, horizon=0x405477
 const skyScale=mobileGPU?.5:1
 const moonX=2842,moonY=553,tearX=2048,tearY=783
 const clamp=v=>Math.min(1,Math.max(0,v))
@@ -14,61 +14,88 @@ function glow(c,x,y,rx,ry,color) {
   c.scale(rx,ry)
   const g=c.createRadialGradient(0,0,0,0,0,1)
   g.addColorStop(0,color)
-  g.addColorStop(1,'rgba(0,0,0,0)')
+  g.addColorStop(1,color.slice(0,7)+'00')
   c.fillStyle=g
   c.fillRect(-1,-1,2,2)
   c.restore()
 }
 
-// Interpolate a wraparound field so the cloud deck has no meridian seam.
+// An equirectangular sky baked on startup. The high, wispy deck is drawn
+// over a bank of cumulus lit from underneath by the city and the setting sun.
 function clouds(ctx,random) {
   const layer=document.createElement('canvas')
-  const w=layer.width=1536*skyScale,h=layer.height=384*skyScale
+  const w=layer.width=2048*skyScale,h=layer.height=512*skyScale
   const c=layer.getContext('2d')
-  const data=c.createImageData(w,h)
-  const heights=new Float32Array(w*h)
+  const image=c.createImageData(w,h), rgba=image.data
+  const noise=new Float32Array(w*h)
   const ease=x=>x*x*(3-2*x)
-  for(let octave=0;octave<(mobileGPU?6:7);octave++) {
-    const nx=12<<octave,ny=6<<octave
-    const values=new Float32Array(nx*(ny+1))
-    for(let i=0;i<values.length;i++) values[i]=random()-.5
-    const amp=.59**octave
+  const warp=new Float32Array(w*h)
+  for(let octave=0;octave<(mobileGPU?7:8);octave++) {
+    const nx=9<<octave,ny=5<<octave
+    const grid=Float32Array.from({length:nx*(ny+1)},()=>random()-.5)
+    const amp=.58**octave,dx=new Uint16Array(w),weight=new Float32Array(w)
+    for(let x=0;x<w;x++) {
+      const t=x*nx/w
+      dx[x]=Math.floor(t)
+      weight[x]=ease(t-dx[x])
+    }
     for(let y=0;y<h;y++) {
-      const sy=y*ny/h,b=Math.floor(sy),ty=ease(sy-b)
+      // Compress distant clouds and keep the panorama seamless in azimuth.
+      const v=y/h,sy=(.59*v+.41*v**5)*ny,b=Math.floor(sy),ty=ease(sy-b)
       for(let x=0;x<w;x++) {
-        const sx=x*nx/w,a=Math.floor(sx),tx=ease(sx-a)
-        const i=b*nx+a,j=b*nx+((a+1)%nx)
-        const v=values[i]*(1-tx)+values[j]*tx
-        const u=values[i+nx]*(1-tx)+values[j+nx]*tx
-        heights[y*w+x]+=amp*((1-ty)*v+ty*u)
+        const m=y*w+x, tx=weight[x]
+        const i=b*nx+dx[x],j=b*nx+((dx[x]+1)%nx)
+        const n0=grid[i]+(grid[j]-grid[i])*tx
+        const n1=grid[i+nx]+(grid[j+nx]-grid[i+nx])*tx
+        const d=amp*(n0+(n1-n0)*ty)
+        noise[m]+=d
+        if(octave<4)warp[m]+=d*(octave%2?1:-1)
       }
     }
   }
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
-    const px=x*width/w,py=y*height/h
-    const i=y*w+x
-    const density=heights[i]+.075
-    const fire=Math.max(0,1-Math.hypot((px-tearX)/610,(py-tearY)/370))**2
-    const moon=Math.max(0,1-Math.hypot((px-moonX)/480,(py-moonY)/320))**2
-    const rim=clamp((.44-density)*2.4+(heights[i+w]||0)-heights[i])
-    const relief=(heights[i+2*w]||0)-heights[i]
-    const scatter=clamp(.48*rim+.3+relief)
-    data.data[4*i]=12+scatter*(18+fire*340+moon*88)
-    data.data[4*i+1]=22+scatter*(45+fire*103+moon*157)
-    data.data[4*i+2]=41+scatter*(72+fire*28+moon*184)
-    data.data[4*i+3]=231*clamp(density*3.2)*clamp(y/h*2.4)*clamp((1-y/h)*8)
+
+  const stride=Math.round(4*skyScale)*w,scale=width/w
+  for(let y=0;y<h;y++) {
+    const py=y*scale,alt=1-y/h
+    const fade=clamp((1-alt)*2.5)*clamp(alt*14)
+    const bank=clamp((.51-alt)*3.6)
+    const depth=clamp((.24-alt)*5)
+    for(let x=0;x<w;x++) {
+      const px=x*scale,i=y*w+x
+      const dy=Math.round(14*skyScale*warp[i])
+      const j=Math.max(0,Math.min(h-1,y+dy))*w+((x+Math.round(2*dy)+w)&(w-1))
+      const n=noise[j]
+      const density=n+.016+.086*bank
+      if(density<-.13) continue
+      // A short, soft directional derivative accents backlit silver linings.
+      const shadow=(noise[j+w]||0)*.48+(noise[j+stride]||0)*.32+(noise[j+stride*3]||0)*.20
+      const rim=clamp(.63-3.9*density+4.2*(n-shadow))
+      const scatter=clamp(.32-.49*density+1.75*(n-shadow)+.42*rim)
+      const edge=clamp(.65-3.2*density)*clamp(.77+9*(n-shadow))
+      const fire=clamp(1-((px-tearX)/610)**2-((py-tearY)/360)**2)
+      const moon=clamp(1-((px-moonX)/675)**2-((py-moonY)/420)**2)
+      const sx=Math.min(Math.abs(px-420),width-Math.abs(px-420))
+      const sunset=clamp(1-(sx/1100)**2-((py-990)/355)**2)
+      const warm=sunset*sunset*(.45+edge+depth*.7)+fire*fire*(.18+rim*.55)
+      const haze=.15*depth+.09*bank
+      rgba[4*i]=7+scatter*29+haze*83+warm*107+moon*moon*scatter*59
+      rgba[4*i+1]=15+scatter*43+haze*103+warm*49+moon*moon*scatter*109
+      rgba[4*i+2]=35+scatter*62+haze*132+warm*15+moon*moon*scatter*151
+      rgba[4*i+3]=242*fade*ease(clamp((density+.12)*3.8))
+    }
   }
-  c.putImageData(data,0,0)
+  c.putImageData(image,0,0)
   ctx.drawImage(layer,0,0,width,height)
-  // Drop the temporary cloud surface before the panorama is uploaded.
-  if(mobileGPU)layer.width=layer.height=0
+  layer.width=layer.height=0
 }
 
 function drawMoon(c,random) {
   c.save()
   c.translate(moonX,moonY)
   c.scale(1.32,1)
-  glow(c,0,0,365,365,'#5fbfff59')
+  glow(c,0,0,485,485,'#399df776')
+  glow(c,0,0,245,245,'#42afff56')
+  glow(c,0,0,356,9,'#aee7ff21')
   glow(c,0,0,128,128,'#9beaffbd')
   c.beginPath()
   c.arc(0,0,46,0,2*Math.PI)
@@ -80,8 +107,9 @@ function drawMoon(c,random) {
   c.fillRect(-46,-46,92,92)
   for(let i=0;i<410;i++) {
     const d=random()**3*7+.5
-    glow(c,random()*92-46,random()*92-46,d,d,random()<.65?'#235eba4a':'#ffffff9e')
+    glow(c,random()*92-46,random()*92-46,d,d,random()<.65?'#235eba3d':'#ffffff94')
   }
+  glow(c,-21,-20,72,72,'#ffffffd6')
   c.restore()
 }
 
@@ -158,21 +186,45 @@ function panorama(random) {
   const c=canvas.getContext('2d')
   c.scale(skyScale,skyScale)
   const g=c.createLinearGradient(0,0,0,height)
-  g.addColorStop(0,'#040919')
-  g.addColorStop(.44,'#0c1f3b')
-  g.addColorStop(.78,'#20517a')
-  g.addColorStop(1,'#365478')
+  g.addColorStop(0,'#030716')
+  g.addColorStop(.4,'#07152f')
+  g.addColorStop(.68,'#153b68')
+  g.addColorStop(.84,'#345e91')
+  g.addColorStop(.93,'#6b7da1')
+  g.addColorStop(1,'#405477')
   c.fillStyle=g
   c.fillRect(0,0,width,height)
-  for(let i=0;i<4300;i++) {
-    const x=random()*width,y=Math.sqrt(random())*916
-    const s=random()**6*2+.55
-    c.fillStyle=random()>.32?'#abcff877':'#d9f8ffdc'
-    c.fillRect(x,y,s,s)
-    if(s>2.23) glow(c,x+1,y+1,9,9,'#5ebdff74')
+  c.globalCompositeOperation='lighter'
+  for(const x of [420,420+width]) {
+    glow(c,x,1010,1380,372,'#b246345f')
+    glow(c,x,1005,734,205,'#ff7121a1')
+    glow(c,x,963,390,104,'#ffba6a94')
+    glow(c,x,954,225,24,'#ffca9977')
   }
+  glow(c,2060,919,707,230,'#f24b1248')
+  glow(c,3100,972,854,185,'#0851a786')
+  for(let i=0;i<7800;i++) {
+    const x=random()*width,y=Math.sqrt(random())*928
+    const s=.36+random()**8*1.63
+    c.globalAlpha=(random()*.74+.24)*clamp((920-y)/240)
+    c.fillStyle=random()<.2?'#ffcea4':'#c1eaff'
+    c.fillRect(x,y,s,s)
+    if(s>1.66){
+      glow(c,x+1,y+1,6,6,'#69c6ff7c')
+      if(random()<.16){
+        glow(c,x+1,y+1,18,1.1,'#bce4ffb8')
+        glow(c,x+1,y+1,1.1,8,'#9bd5ff98')
+      }
+    }
+  }
+  c.globalAlpha=1
+  c.globalCompositeOperation='source-over'
   drawMoon(c,random)
   clouds(c,random)
+  // Twilight scatter along the lower edge of the cloud shelf.
+  c.globalCompositeOperation='lighter'
+  for(const x of [420,420+width]) glow(c,x,975,894,145,'#ff863972')
+  c.globalCompositeOperation='source-over'
   rift(c,random)
   const map=new T.CanvasTexture(canvas)
   if(mobileGPU){
