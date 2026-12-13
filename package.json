@@ -1,0 +1,19 @@
+{
+  "name": "skyrift",
+  "version": "1.0.0",
+  "description": "SKYRIFT 裂空戰甲 — 香港 3D 空戰遊戲",
+  "scripts": {
+    "test": "node test.mjs check",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "offline": "vite build && node offline.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/rajdhani": "^5.3.1",
+    "playwright-core": "^1.66.0",
+    "three": "^0.180.0",
+    "vite": "^7.3.8"
+  }
+}

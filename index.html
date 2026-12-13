@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#071321">
+<title>SKYRIFT 裂空戰甲</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40'%3E%3Cpath fill='%23ff7825' d='M0 0h18l12 15L42 0h18L30 39z'/%3E%3C/svg%3E">
+</head>
+<body data-mode="menu">
+<div id="art"></div><div id="embers"></div>
+<canvas id="world"></canvas>
+<header>
+ <div id="brand">
+  <svg viewBox="0 0 74 43" fill="currentColor"><path d="M0 2h27l10 12L47 2h27L63 12H51L37 29 23 12H11z"/><path d="M14 15h9l14 17 14-17h9L37 42z" fill="#ff7925"/></svg>
+  <div>AEGIS<small>DEFENSE FORCE</small></div>
+ </div>
+ <div id="tools">
+  <button id="audio" aria-label="靜音" title="音效"><i data-icon="audio"></i></button>
+  <button id="expand" aria-label="全螢幕" title="全螢幕"><i data-icon="expand"></i></button>
+  <button id="pause" aria-label="暫停"><i data-icon="pause"></i></button>
+ </div>
+</header>
+<main id="home">
+ <div id="title">
+ <h1 aria-label="SKYRIFT">
+ <svg viewBox="0 0 640 108" fill="currentColor" aria-hidden="true">
+  <g transform="translate(23 3) skewX(-13)">
+  <path d="M98 0H17L0 17V49L14 62H65V79H0V102H80L97 85V53L83 40H32V23H98Z"/>
+  <path d="M105 0H138V42L174 0H211L166 50L209 102H169L138 62V102H105Z"/>
+  <path d="M216 0H251L268 36L292 0H324L280 65V102H248V65Z"/>
+  <path fill-rule="evenodd" d="M332 0H417L432 15V52L417 67H408L438 102H398L368 62H364V102H332ZM364 23V44H400V23Z"/>
+  <path d="M441 0H473V102H441Z M482 0H552V24H514V43H554V66H514V102H482Z M559 0H636V24H614V102H581V24H559Z"/>
+  </g>
+ </svg>
+ </h1>
+ <div id="subtitle"><b></b><span>裂空戰甲</span><b></b></div>
+ </div>
+ <nav>
+  <button class="action primary" id="start"><i data-icon="go"></i>開始戰鬥<span class="stripes"></span></button>
+  <button class="action" id="garage"><i data-icon="suit"></i>裝甲庫</button>
+  <button class="action guide"><i data-icon="pad"></i>操作指南</button>
+ </nav>
+</main>
+<footer id="footer">
+ <div><i data-icon="pin"></i> 香港・維多利亞港 <span>22°17′N &nbsp;114°10′E</span></div>
+ <div class="status"><b></b> 系統在線 <span>VER. 1.0</span></div>
+</footer>
+<div id="load" class="shade" hidden><div class="loader"></div><h3 id="loadText">正在連接戰甲</h3></div>
+<section id="hangar" hidden>
+ <div class="hangarUI">
+ <div class="eyebrow">ARMORY &nbsp; / &nbsp; 0<span id="no"></span></div>
+ <h2>裝甲庫</h2>
+ <div id="picks"></div>
+ <h3 id="suitTitle"></h3><p id="spec"></p><div id="stats"></div>
+ <button class="action primary" id="equip"><i data-icon="check"></i>確認裝備</button>
+ </div>
+ <div id="spin"><i data-icon="rotate"></i> 拖動旋轉</div>
+</section>
+<div id="hud" hidden>
+ <div id="damage"></div>
+ <div id="targets"></div>
+ <div id="mission"><div><span id="wave"></span><span id="tally"></span></div><div id="progress"><b></b></div><small id="missionText"></small></div>
+ <div id="notice"></div>
+ <button id="navigate" data-key="KeyG"></button><button id="mapBtn" aria-label="作戰地圖"><i data-icon="pin"></i>地圖 <kbd>M</kbd></button>
+ <div id="waypoint" hidden><b></b><span></span></div><div id="boss" hidden>裂隙巨獸<div><b></b></div></div>
+ <div id="aim"><b></b></div><div id="hit"></div>
+ <div id="pilot">
+  <div id="config"><i data-icon="suit"></i><span id="equipped"></span><small id="armorState"></small></div>
+  <div class="meter" id="shield"><i data-icon="shield"></i><div><b></b></div><span></span></div>
+  <div class="meter" id="health"><i data-icon="heart"></i><div><b></b></div><span></span></div>
+ </div>
+ <div id="skills"></div>
+ <div id="lesson"></div>
+ <div id="touch">
+  <div id="joy"><b></b></div>
+  <button data-key="Space" style="right:24px;bottom:174px">升</button>
+  <button data-key="KeyC" style="right:80px;bottom:174px">降</button>
+  <button data-key="KeyF" style="right:110px;bottom:110px">拳</button>
+  <button data-key="KeyJ" class="trigger" style="right:22px;bottom:85px"><i data-icon="target"></i></button>
+  <button data-key="ShiftLeft" style="left:53px;bottom:174px">衝</button>
+ </div>
+</div>
+<div class="shade" id="overlay" hidden>
+ <article id="dialog">
+ <div class="eyebrow" id="section"></div>
+ <h2 id="heading"></h2>
+ <div id="inside"></div>
+ <div id="actions"></div>
+ </article>
+</div>
+<button id="back" hidden><i data-icon="back"></i> 返回</button>
+<script type="module" src="/src/main.js"></script>
+</body></html>

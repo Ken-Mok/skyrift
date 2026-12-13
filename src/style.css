@@ -1,0 +1,211 @@
+@import '@fontsource/rajdhani/latin-600.css';
+@import '@fontsource/rajdhani/latin-700.css';
+:root{--orange:#ff7825;--blue:#58e5ff;--line:#bbdbfb50;--pad:clamp(20px,4vw,92px);--left:8vw;--face:Rajdhani,Arial,"Noto Sans CJK HK","PingFang HK","Microsoft JhengHei",sans-serif;--cut:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+[hidden]{display:none!important}
+body{background:#071321;color:#fff;margin:0;font:600 16px var(--face);overflow:hidden;position:fixed;inset:0}
+button{color:inherit;background:none;cursor:pointer;border:none;font:inherit;padding:0;transition:background .18s,transform .18s,color .18s,filter .18s;display:flex;align-items:center;justify-content:center}
+button:focus-visible{outline:2px solid white;outline-offset:-4px}
+button:active{scale:.97}
+i{display:inline-flex;font-style:normal}
+i svg,button>svg{width:1.4em;height:1.4em}
+h1,h2,h3,p{margin:0}
+#art,#embers,#world,#hud,.shade,#hangar{position:absolute;inset:0;width:100%;height:100%}
+#art{--art:url(/keyart.png);background:linear-gradient(90deg,#030d19a6,#020d1e21 46%,transparent 65%),linear-gradient(0deg,#020913dd,transparent 24%),var(--art) 59% center/cover}
+#embers{overflow:hidden;pointer-events:none}
+#embers b{position:absolute;display:block;width:3px;height:2px;border-radius:100%;background:#ffb75e;box-shadow:0 0 5px 1px #ff5101;animation:drift 6s linear infinite;opacity:0}
+@keyframes drift{15%,60%{opacity:.9}100%{transform:translate(16vw,-36vh) rotate(-45deg) scaleX(3);opacity:0}}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between}
+header{top:5.1%;z-index:4;pointer-events:none}
+#brand{display:flex;align-items:center;gap:12px}
+#brand svg{width:clamp(48px,4.3vw,84px)}
+#brand div{font:italic 900 clamp(17px,1.5vw,32px)/1 Arial,sans-serif;letter-spacing:.13em;transform:scaleX(1.12);transform-origin:left}
+#brand small{display:block;font:700 .41em/1 Rajdhani;letter-spacing:.225em;margin-top:.25em}
+#tools{display:flex;gap:12px;margin-left:auto;pointer-events:auto}
+#tools button,#back{background:#071320a6;border:1px solid #b1d6fb61;width:clamp(40px,3.2vw,56px);aspect-ratio:1;border-radius:3px;backdrop-filter:blur(8px)}
+#tools button:hover,#back:hover{background:#214261;border-color:#a8eeff}
+#tools i svg{height:1.32em}
+#home{position:absolute;left:var(--left);top:51%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:clamp(40px,8vh,108px)}
+#title{width:min(38.5vw,81vh)}
+h1{filter:drop-shadow(2px 4px 10px #040b19aa);margin-left:-1%;width:102%}
+h1 svg{display:block;width:100%;overflow:visible}
+#subtitle{display:flex;align-items:center;gap:5%;margin-top:2.5%;width:100%;font-size:min(2.12vw,4.3vh);font-weight:900;letter-spacing:.63em;text-indent:.63em;font-style:italic}
+#subtitle b{height:2px;flex:1;background:linear-gradient(90deg,transparent,#ff7825);position:relative}
+#subtitle b:last-child{transform:scaleX(-1)}
+#subtitle b:after{position:absolute;right:0;top:-2px;width:24%;height:6px;background:var(--orange);content:"";transform:skewX(-35deg)}
+nav,#actions{display:grid;gap:clamp(10px,1.65vh,22px);width:clamp(250px,22vw,412px)}
+.action{width:100%;height:clamp(50px,7.25vh,84px);font-weight:700;font-size:clamp(17px,1.4vw,28px);letter-spacing:.18em;justify-content:flex-start;padding-left:9%;gap:8%;background:#b4d4f062;clip-path:var(--cut);position:relative;isolation:isolate}
+.action:before{content:"";position:absolute;inset:1px;clip-path:var(--cut);background:linear-gradient(110deg,#081624f7,#0d1b2cf2);z-index:-1}
+.action.primary{color:#111622;background:linear-gradient(105deg,#ff9640,#ff6816);box-shadow:inset 0 2px #ffffff4d;font-weight:900}
+.action.primary:before{display:none}
+.stripes{height:68%;width:10%;position:absolute;right:6%;transform:skew(-25deg);background:repeating-linear-gradient(90deg,#61240055 0 17%,transparent 17% 36%);mask-image:linear-gradient(90deg,transparent,#000)}
+.action:hover{transform:translateX(5px);filter:brightness(1.17);background-color:#77d9ff}
+.action:not(.primary):hover:before{background:#14314a}
+footer{bottom:4.8%;color:#d5e2ed;font-size:clamp(12px,.95vw,19px);letter-spacing:.12em;text-shadow:0 1px 5px #000}
+footer div{display:flex;gap:.65em;align-items:center}
+footer i{color:var(--orange)}
+footer span{font-size:1.1em;line-height:1;padding-left:1.1em;margin-left:.5em;border-left:1px solid #a8bfd266;color:#b2c3d4;letter-spacing:.1em}
+.status b{width:6px;height:6px;background:#6bf5ef;box-shadow:0 0 10px #4affff}
+body:not([data-mode=menu]) :is(#art,#embers,#home,#footer),body:not([data-mode=game]) #pause,body[data-mode=game] header>:not(#tools),body[data-mode=game] #expand,body[data-mode=menu] #world,body[data-mode=garage] #brand{display:none}
+body[data-mode=game] header{top:22px;right:24px}
+body[data-mode=game] #tools button{width:39px;background:#04102099}
+#world{display:block}
+#back{position:absolute;top:5.1%;left:var(--pad);z-index:8;width:auto;aspect-ratio:auto;padding:.6em 1em;gap:8px}
+.shade{display:grid;place-content:center;background:#020913bb;backdrop-filter:blur(12px);z-index:5}
+#load{justify-items:center;gap:20px;z-index:10;letter-spacing:.2em}
+.loader{width:48px;height:48px;border:3px solid #264157;border-top-color:var(--orange);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#dialog{text-align:center;max-height:95dvh;overflow:auto;padding:3vh 12px;max-width:95vw;touch-action:pan-y}
+.eyebrow{font:bold clamp(14px,1.15vw,22px) Rajdhani;letter-spacing:.3em;color:var(--orange)}
+h2{font-size:clamp(27px,3.2vw,74px);font-style:italic;font-weight:900;letter-spacing:.09em;margin:.1em 0 .75em}
+#actions{margin:auto;gap:10px}
+#actions button{height:clamp(45px,6.2vh,74px);font-size:clamp(16px,1.23vw,25px)}
+#inside:not(:empty){margin:0 auto 4vh}
+.keys{display:grid;grid-template-columns:1fr 1fr;column-gap:3em;width:min(680px,86vw);margin:0 auto 20px}
+.keys div{display:flex;align-items:center;border-bottom:1px solid #8fb6cf3d;padding:1.5vh 0;gap:5px;text-align:left}
+.keys span{margin-left:auto;color:#e0f2ff}
+kbd{display:inline-flex;align-items:center;justify-content:center;border:1px solid #99b7ce80;min-width:1.7em;height:1.8em;border-radius:3px;background:#16293c;color:#fff;font:bold .96em var(--face);padding:0 .4em}
+p{color:#c1d7e6;line-height:1.7;font-size:.96em}
+.results{display:flex;justify-content:space-evenly;gap:2.5em;letter-spacing:.1em;color:#b5c9d8;font-size:.93em}
+.results b{display:block;font:700 2.5em Rajdhani;color:#fff}
+#hangar{background:linear-gradient(90deg,#051020ef 0%,#051020ab 30%,transparent 55%);pointer-events:none}
+.hangarUI{position:absolute;top:52%;transform:translateY(-50%);left:var(--left);width:min(33vw,500px);pointer-events:auto}
+#picks{display:flex;gap:8px;margin-bottom:4vh}
+#picks button{flex:1;display:flex;gap:.5em;background:#0d2136cc;border:1px solid var(--line);height:clamp(40px,6vh,76px);font-size:clamp(14px,1.2vw,24px)}
+#picks button.selected,#picks button:hover{border-color:var(--orange);background:#ff73162b;color:#ffa559}
+#suitTitle{font-size:clamp(19px,1.6vw,36px);margin-bottom:8px}
+#stats{margin:4vh 0 5vh}
+#stats label{display:flex;align-items:center;gap:22px;margin:1.4vh 0;font-size:15px;letter-spacing:.18em}
+#stats span{height:7px;background:#b6e3ff22;flex:1;mask-image:repeating-linear-gradient(90deg,black 0 calc(10% - 3px),transparent calc(10% - 3px) 10%)}
+#stats b{display:block;height:100%;background:var(--blue)}
+#equip{width:min(100%,290px)}
+#spin{position:absolute;bottom:5%;left:70%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;color:#c7dae9}
+#hud{pointer-events:none;text-shadow:0 1px 4px #000e;--back:linear-gradient(108deg,#061322e8,#061727a8);font-size:clamp(14px,1.08vw,21px);box-shadow:inset 0 0 90px #0003}
+#hud button,#joy{pointer-events:auto;touch-action:none}
+#mission,#pilot,#skills{position:absolute;left:2.8%;background:var(--back);padding:13px 18px;border-left:3px solid var(--orange);clip-path:var(--cut);width:clamp(230px,20vw,380px)}
+#mission{top:4%}
+#mission>div,#config,.meter{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#wave{letter-spacing:.1em;font-weight:700;font-size:1.1em}
+#tally{font-size:1.35em;color:#ff9b50;font-weight:700}
+#missionText{font-size:.93em;color:#d6e9f3;letter-spacing:.06em}
+#progress,.meter div{background:#a2cded40;height:4px;margin:6px 0}
+#progress b,.meter b,#targets b{display:block;height:100%;background:var(--orange);transform-origin:left;transition:transform .16s}
+#pilot{bottom:5%;border-color:var(--suit)}
+#config{margin-bottom:.5em;font-weight:700}
+#armorState{margin-left:auto;color:var(--suit)}
+.meter div{flex:1;height:8px}
+.meter svg{width:1em;height:1em}
+.meter span{width:2em;text-align:right;font-weight:700;font-size:1.1em}
+.meter b{background:white}
+#shield b{background:var(--suit)}
+#shield i{color:var(--suit)}
+#skills{border:none;padding:0;background:none;left:auto;right:2.8%;bottom:5%;display:flex;gap:8px;width:auto}
+#skills button{background:#061527cf;border:1px solid #b8e7ff66;position:relative;flex-direction:column;gap:.2em;width:4em;height:4.8em;padding-top:.5em}
+#skills kbd{position:absolute;font-size:.8em;top:0;left:0;border:0;line-height:1;height:1.4em;color:#cadbe8}
+#skills svg{width:1.6em;height:1.6em}
+#skills button.ready,#skills button.on,#skills button:hover{background:#432009ce;color:#ffa664;border-color:var(--orange)}
+#skills button:disabled{opacity:.5}
+#notice,#lesson,#navigate,#mapBtn{position:absolute;left:50%;transform:translateX(-50%);font-weight:700;white-space:nowrap;letter-spacing:.1em}
+#notice{top:14%;font-size:1.25em;text-shadow:0 2px 8px #041121,0 1px 3px #000;transition:opacity .15s}
+#lesson{bottom:5.5%;font-size:.95em;padding:.6em 1.4em;background:linear-gradient(90deg,transparent,#081323bc 15% 85%,transparent)}
+#lesson:empty{display:none}
+#mapBtn,#navigate{background:#071320c9;gap:7px;letter-spacing:.04em;top:22px;height:39px;padding:0 12px;border:1px solid var(--line);border-radius:3px}
+#mapBtn{left:auto;right:126px;transform:none}
+#mapBtn svg{width:1.1em}
+#mapBtn kbd{font-size:.8em}
+#navigate{color:#ffb272;border-color:#ff983a9e}
+#damage{position:absolute;inset:0;box-shadow:inset 0 0 140px 12px #ff3112;opacity:0}
+#aim,#hit{position:absolute;transform:translate(-50%,-50%);top:50%;left:50%;width:30px;height:30px;border:2px solid #fff;border-radius:50%;filter:drop-shadow(0 1px 3px #000)}
+#aim{display:grid;place-items:center;border-top-color:transparent;border-bottom-color:transparent}
+#aim b{width:4px;height:4px;background:white;border-radius:50%}
+#aim.on{border-color:#ff7443}
+#hit{border:none;background:linear-gradient(45deg,transparent 47%,#fff 48% 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#fff 48% 52%,transparent 53%);mask-image:radial-gradient(circle,transparent 6px,black 7px);width:22px;height:22px}
+#targets>div{position:absolute;top:0;left:0;filter:drop-shadow(0 2px 2px #18060480)}
+#targets>div>div{position:absolute;left:-24px;width:48px;height:4px;background:#1a1013}
+#targets>.boss>div{width:110px;left:-55px}
+#targets b{background:#ff5037}
+#targets .dim{opacity:.5}
+#targets .selected span{position:absolute;top:-10px;left:-5px;border:5px solid transparent;border-top-color:#ff995a}
+#targets .edge div{display:none}
+#targets .edge span{display:block;position:absolute;left:-8px;border:9px solid transparent;border-left:11px solid #ff4e25}
+#chart{width:min(77vw,100vh,810px);height:min(38vw,48vh,398px);position:relative;background-color:#0d2334;background-image:linear-gradient(#94ccff18 1px,transparent 1px),linear-gradient(90deg,#94ccff18 1px,transparent 1px);background-size:25px 25px;border:1px solid #6da7c957;margin:1em auto}
+#chart>svg{width:100%;height:100%;fill:#23506a;stroke:#45819a;stroke-width:2}
+#chart b,#chart button{position:absolute;transform:translate(-50%,-50%)}
+#chart b{display:block;width:13px;height:13px;border-radius:50%;background:#40faff;box-shadow:0 0 11px #00eeff;border:2px solid white;pointer-events:none;z-index:2}
+#chart button{color:#ff913d;flex-direction:column;gap:3px;filter:drop-shadow(0 2px 4px #000);white-space:nowrap}
+#chart button span{padding:3px 8px;color:white;background:#0b192bde;border:1px solid var(--orange);font-size:.92em}
+#chart button:hover span{background:#b2470d}
+#chart button.cleared{color:#42ffff}
+#chart .cleared span{border-color:#42ffff}
+#touch{display:none}
+.mobile #touch{display:block}
+.mobile :is(#lesson,#hud kbd){display:none}
+#joy,#touch button{position:absolute;background:#04112073;border:1px solid #d9eeff88;border-radius:50%;bottom:55px;left:28px;width:100px;height:100px;display:grid;place-items:center}
+#joy b{border-radius:50%;background:#c0e1ee96;width:44%;height:44%}
+#touch button{left:auto;width:48px;height:48px}
+#touch button.trigger{width:76px;height:76px;font-size:27px;border-color:var(--orange);background:#ff701e66}
+#touch button:active{background:#36cefa8c}
+.mobile #skills{bottom:12px}
+.mobile #skills button{height:48px;width:48px;padding:0}
+.mobile #pilot{bottom:8px;width:180px;padding:4px 8px}
+.mobile #config{margin:0}
+.mobile .meter{height:13px}
+.mobile #joy{bottom:66px}
+.mobile #hud{font-size:12px}
+@media(max-width:1080px){#lesson{bottom:1%;font-size:.84em}#pilot,#skills{bottom:8%}#mission{top:18px;width:206px}#notice{top:18%}}
+@media(max-height:620px){
+ header{top:4%}#brand svg{width:40px}#brand div{font-size:14px}#home{gap:6vh}
+ #title{width:min(37vw,76vh)}
+ nav{width:clamp(184px,25vw,260px);gap:7px}
+ .action,#actions button{height:10.5vh;font-size:15px}
+ #tools button,body[data-mode=game] #tools button,#mapBtn,#navigate{height:32px;width:auto}
+ #mapBtn{right:110px}
+ footer{font-size:10px}
+ .keys div{padding:1vh}#dialog{font-size:13px}h2{font-size:22px;margin:0 0 .5em}
+ .hangarUI{top:56%;font-size:13px;width:40vw}
+ .hangarUI h2{display:none}
+ #picks{margin:8px 0}#picks button{height:33px}#suitTitle{font-size:15px;margin:0}#stats{margin:2vh 0}#stats label{font-size:12px}
+ #equip{height:9vh;width:70%}
+ #mission{padding:6px 9px;width:164px}#progress{margin:2px 0}
+ #pilot{width:200px;font-size:12px;padding:6px 9px}
+ #skills{font-size:11px}#notice{top:23%}
+ #lesson{display:none}
+}
+@media(max-aspect-ratio: 88/100){
+ #art{background-image:linear-gradient(0deg,#030d18 0%,#030d18b8 32%,transparent 68%),var(--art);background-size:cover,auto 82%;background-position:center,74% top;background-repeat:no-repeat}
+ header{top:4%}#home{top:auto;bottom:12%;gap:5vh;transform:none;left:7vw}
+ #title{width:77vw}#subtitle{font-size:4.5vw}
+ nav{width:68vw}.action{height:6.3vh}footer span,.status{display:none}
+ #hangar{background:linear-gradient(0deg,#071423 0%,#071423ac 40%,transparent 58%)}
+ .hangarUI{top:51%;left:7%;width:86%;transform:none}
+ .hangarUI :is(h2,.eyebrow){display:none}#picks{margin:0 0 1.5vh}#stats{margin:1.5vh 0 2.8vh}
+ #spin{bottom:auto;top:47%;left:50%;font-size:12px}
+ .keys{grid-template-columns:1fr;max-height:55vh;overflow:auto;touch-action:pan-y}
+ .keys *{touch-action:pan-y}#dialog{font-size:13px}
+ #chart{width:89vw;height:64vw}#chart button span{font-size:10px}
+ #hud #mission{width:45vw;font-size:11px;padding:6px;top:14px}
+ body[data-mode=game] header,#mapBtn{top:14px;right:10px}
+ body[data-mode=game] #tools{gap:6px}
+ body[data-mode=game] #tools button,#mapBtn{height:34px;width:auto}
+ #mapBtn{right:94px}#navigate{top:94px}
+ #notice{top:19%}
+ .mobile #pilot{width:min(180px,calc(100vw - 202px));font-size:10px}.mobile #skills{gap:4px}.mobile #skills button{width:40px}
+}
+#waypoint{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:7px;color:#ffbf73;font-size:.88em;text-align:center;filter:drop-shadow(0 2px 4px #000)}
+#waypoint b{width:15px;height:15px;border:2px solid #ffb45f;box-shadow:inset 0 0 4px #ff631e;transform:rotate(45deg)}
+#waypoint span{padding:.17em .5em;background:#070e17b0}
+#waypoint.edge b{clip-path:polygon(0 0,100% 50%,0 100%,30% 50%);background:#ff9735;border:none}
+#boss{position:absolute;top:4%;left:50%;width:min(31vw,450px);transform:translateX(-50%);letter-spacing:.2em;text-align:center;font-weight:700}
+#boss div{height:7px;border:1px solid #ffc6aa69;background:#1a1013;margin-top:7px;transform:skewX(-22deg)}
+#boss b{display:block;height:100%;background:linear-gradient(90deg,#e53628,var(--orange));transition:transform .3s;transform-origin:left}
+#chart button span{border-radius:2px}
+#chart>svg .paths{stroke:#7cc3ea5e;stroke-dasharray:8 10;stroke-width:3;fill:none}
+#chart>svg text{stroke:none;fill:#88bbd9a6;font:600 22px Rajdhani;letter-spacing:6px}
+#chart>svg .road{stroke:#86cff335;fill:none;stroke-width:5}
+@media(max-aspect-ratio:88/100){
+ #boss{top:11%;width:64vw}
+ #pilot #config{gap:4px}#pilot #config svg{width:12px}
+ #brand{filter:drop-shadow(0 1px 3px #060d19)}
+ #chart>svg text{display:none}
+}
+@media(max-width:360px){.mobile #armorState{display:none}.mobile #pilot{width:125px}.mobile #skills button{width:37px}}
